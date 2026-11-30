@@ -18,6 +18,8 @@ const $ = <T extends HTMLElement>(selector: string): T => {
 const boardEl = $<HTMLElement>("#board");
 const live = $<HTMLElement>("#live");
 const movesEl = $<HTMLElement>("#moves");
+const scoreEl = $<HTMLElement>("#score");
+const timeEl = $<HTMLTimeElement>("#time");
 const dealEl = $<HTMLElement>("#deal");
 const undoButton = $<HTMLButtonElement>("#undo");
 const newButton = $<HTMLButtonElement>("#new");
@@ -67,6 +69,23 @@ function syncClock(): void {
     saved = { ...saved, elapsedMs: saved.elapsedMs + Math.round(now - runningSince) };
   }
   runningSince = clockShouldRun() ? now : null;
+}
+
+/** Active play time so far, including the running stretch. */
+const elapsed = () => saved.elapsedMs + (runningSince === null ? 0 : Math.round(performance.now() - runningSince));
+
+function showTime(): void {
+  const ms = elapsed();
+  timeEl.textContent = formatDuration(ms);
+  timeEl.dateTime = `PT${Math.round(ms / 1000)}S`;
+}
+setInterval(() => {
+  if (settings.showTimer && runningSince !== null) showTime();
+}, 1000);
+
+function showExtras(): void {
+  $<HTMLElement>("#score-stat").hidden = !settings.showScore;
+  $<HTMLElement>("#time-stat").hidden = !settings.showTimer;
 }
 
 function persist(): void {
@@ -131,9 +150,11 @@ function update(): void {
   const { state } = saved.game;
   board.render(state);
   movesEl.textContent = String(state.moves);
+  scoreEl.textContent = String(state.score);
   dealEl.textContent = `#${state.seed}${state.drawCount === 3 ? " · draw 3" : ""}`;
   undoButton.disabled = !canUndo(saved.game) || finishing;
   persist();
+  showTime();
 }
 
 function afterMove(): void {
@@ -146,7 +167,8 @@ function afterMove(): void {
       saveStats(stats);
       persist();
     }
-    winText.textContent = `Deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}.`;
+    const score = settings.showScore ? `, scoring ${state.score}` : "";
+    winText.textContent = `Deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}${score}.`;
     winDialog.showModal();
   } else if (canAutoComplete(state)) {
     void finish();
@@ -232,6 +254,8 @@ bindSettings(settingsDialog, settings, (next) => {
   saveSettings(settings);
   applyTheme(settings.theme);
   board.setLeftHanded(settings.leftHanded);
+  showExtras();
+  showTime();
   if (drawChanged) {
     announce(`Draw ${settings.drawCount === 3 ? "three" : "one"} starts with your next deal.`);
   }
@@ -255,5 +279,6 @@ const updates = setUpUpdates({ onNewDeal: requestNew, announce });
 
 applyTheme(settings.theme);
 board.setLeftHanded(settings.leftHanded);
+showExtras();
 update();
 if (saved.game.state.moves > 0) announce(`Resumed deal ${saved.game.state.seed}.`);

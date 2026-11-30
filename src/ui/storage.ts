@@ -12,6 +12,7 @@ import {
   isSavedGame,
   isSettings,
   isStats,
+  withSettingDefaults,
 } from "../core/records.js";
 
 export const KEYS = {
@@ -20,11 +21,11 @@ export const KEYS = {
   settings: "patience:settings",
 } as const;
 
-function read<T>(key: string, guard: (v: unknown) => v is T): T | null {
+function read<T>(key: string, guard: (v: unknown) => v is T, upgrade: (v: unknown) => unknown = (v) => v): T | null {
   try {
     const raw = localStorage.getItem(key);
     if (raw === null) return null;
-    const value: unknown = JSON.parse(raw);
+    const value: unknown = upgrade(JSON.parse(raw));
     return guard(value) ? value : null;
   } catch {
     return null;
@@ -43,5 +44,5 @@ export const loadGame = (): SavedGame | null => read(KEYS.game, isSavedGame);
 export const saveGame = (saved: SavedGame): void => write(KEYS.game, saved);
 export const loadStats = (): Stats => read(KEYS.stats, isStats) ?? EMPTY_STATS;
 export const saveStats = (stats: Stats): void => write(KEYS.stats, stats);
-export const loadSettings = (): Settings => read(KEYS.settings, isSettings) ?? DEFAULT_SETTINGS;
+export const loadSettings = (): Settings => read(KEYS.settings, isSettings, withSettingDefaults) ?? DEFAULT_SETTINGS;
 export const saveSettings = (settings: Settings): void => write(KEYS.settings, settings);

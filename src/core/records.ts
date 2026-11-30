@@ -116,9 +116,18 @@ export interface Settings {
   readonly theme: Theme;
   /** Stock and waste on the right, foundations on the left. */
   readonly leftHanded: boolean;
+  readonly showScore: boolean;
+  readonly showTimer: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { version: 1, drawCount: 1, theme: "system", leftHanded: false };
+export const DEFAULT_SETTINGS: Settings = {
+  version: 1,
+  drawCount: 1,
+  theme: "system",
+  leftHanded: false,
+  showScore: false,
+  showTimer: false,
+};
 
 export function isSettings(v: unknown): v is Settings {
   return (
@@ -126,6 +135,16 @@ export function isSettings(v: unknown): v is Settings {
     v["version"] === 1 &&
     (v["drawCount"] === 1 || v["drawCount"] === 3) &&
     (v["theme"] === "system" || v["theme"] === "light" || v["theme"] === "dark") &&
-    typeof v["leftHanded"] === "boolean"
+    typeof v["leftHanded"] === "boolean" &&
+    typeof v["showScore"] === "boolean" &&
+    typeof v["showTimer"] === "boolean"
   );
+}
+
+/**
+ * Settings saved by an older version lack newer fields: fill those from the
+ * defaults before checking, so adding a setting never discards the others.
+ */
+export function withSettingDefaults(v: unknown): unknown {
+  return isObject(v) ? { ...DEFAULT_SETTINGS, ...v } : v;
 }

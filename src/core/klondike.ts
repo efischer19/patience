@@ -20,7 +20,23 @@ export interface KlondikeState {
   readonly moves: number;
   /** How many times the waste has been turned back into the stock. */
   readonly recycles: number;
+  /** Points under SCORING. Never below zero. Shown only if the player turns scoring on. */
+  readonly score: number;
 }
+
+/**
+ * Points per event. Our own table, in the spirit of the usual solitaire
+ * scoring: building on foundations pays, taking cards back off them costs,
+ * and turning the waste over costs more in draw one than in draw three.
+ */
+export const SCORING = {
+  toFoundation: 10,
+  wasteToTableau: 5,
+  turnUp: 5,
+  foundationToTableau: -15,
+  recycleDrawOne: -100,
+  recycleDrawThree: -20,
+} as const;
 
 export type PileRef =
   | { readonly kind: "stock" }
@@ -63,6 +79,7 @@ export function deal(seed: number, options: { drawCount?: DrawCount } = {}): Klo
     tableau,
     moves: 0,
     recycles: 0,
+    score: 0,
   };
 }
 
@@ -152,11 +169,19 @@ export function applyMove(state: KlondikeState, move: Move): MoveResult {
   const src = refArray(next, from);
   src.splice(src.length - count, count);
   refArray(next, to).push(...moving);
+  let points = 0;
+  if (to.kind === "foundation") points += SCORING.toFoundation;
+  else if (from.kind === "waste") points += SCORING.wasteToTableau;
+  else if (from.kind === "foundation") points += SCORING.foundationToTableau;
   if (from.kind === "tableau") {
     const top = src.at(-1);
-    if (top && !top.faceUp) src[src.length - 1] = { ...top, faceUp: true };
+    if (top && !top.faceUp) {
+      src[src.length - 1] = { ...top, faceUp: true };
+      points += SCORING.turnUp;
+    }
   }
   next.moves += 1;
+  next.score = Math.max(0, next.score + points);
   return { ok: true, state: next };
 }
 
@@ -180,6 +205,7 @@ function draw(state: KlondikeState): MoveResult {
     next.stock = next.waste.toReversed().map((c) => ({ ...c, faceUp: false }));
     next.waste = [];
     next.recycles += 1;
+    next.score = Math.max(0, next.score + (state.drawCount === 3 ? SCORING.recycleDrawThree : SCORING.recycleDrawOne));
   } else {
     for (let i = 0; i < state.drawCount; i++) {
       const card = next.stock.pop();

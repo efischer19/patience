@@ -35,7 +35,8 @@ export function isKlondikeState(v: unknown): v is KlondikeState {
     !isPiles(v["foundations"], FOUNDATION_COUNT) ||
     !isPiles(v["tableau"], TABLEAU_COUNT) ||
     !isCount(v["moves"]) ||
-    !isCount(v["recycles"])
+    !isCount(v["recycles"]) ||
+    !isCount(v["score"])
   ) {
     return false;
   }

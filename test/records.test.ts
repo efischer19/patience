@@ -52,3 +52,12 @@ test("left-handed layout mirrors the top row and its drop targets", () => {
   assert.deepEqual(dropTarget(g, mid(1), g.topY + 10), { kind: "foundation", index: 1 });
   assert.equal(dropTarget(g, mid(5), g.topY + 10), null, "the waste is not a drop target");
 });
+
+test("settings saved before a setting existed keep their values", async () => {
+  const { withSettingDefaults } = await import("../src/core/records.js");
+  const old = { version: 1, drawCount: 3, theme: "dark", leftHanded: true };
+  const upgraded = withSettingDefaults(old);
+  assert.ok(isSettings(upgraded));
+  assert.deepEqual(upgraded, { ...old, showScore: false, showTimer: false });
+  assert.equal(isSettings(withSettingDefaults("nope")), false);
+});

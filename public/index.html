@@ -20,6 +20,8 @@
     <h1>Patience</h1>
     <p class="stat"><span class="label">Deal</span> <span id="deal"></span></p>
     <p class="stat"><span class="label">Moves</span> <span id="moves">0</span></p>
+    <p class="stat" id="score-stat" hidden><span class="label">Score</span> <span id="score">0</span></p>
+    <p class="stat" id="time-stat" hidden><span class="label">Time</span> <time id="time">0:00</time></p>
     <nav class="actions" aria-label="Game">
       <button type="button" id="undo" aria-keyshortcuts="U Control+Z Meta+Z">Undo</button>
       <button type="button" id="new" aria-keyshortcuts="N">New deal</button>
@@ -57,6 +59,7 @@
   <dialog id="help" aria-labelledby="help-title" closedby="any">
     <h2 id="help-title">How to play</h2>
     <p>Build the four foundations up by suit, ace to king. In the columns, stack cards down in alternating colours; only a king can fill an empty column. Tap the stock to draw.</p>
+    <p>Score (if shown): +10 for each card onto a foundation, +5 for moving a card from the waste to a column, +5 for turning a card face up, −15 for taking a card back off a foundation, and −100 (draw one) or −20 (draw three) for turning the waste over.</p>
     <ul>
       <li><strong>Tap</strong> a card to send it where it best fits, or <strong>drag</strong> it.</li>
       <li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move between piles and cards.</li>
@@ -94,6 +97,11 @@
         <label><input type="radio" name="theme" value="system"> Match device</label>
         <label><input type="radio" name="theme" value="light"> Light</label>
         <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </fieldset>
+      <fieldset>
+        <legend>Show</legend>
+        <label><input type="checkbox" name="show-score"> Score</label>
+        <label><input type="checkbox" name="show-timer"> Timer</label>
       </fieldset>
       <label class="switch-row"><input type="checkbox" name="left-handed"> Left-handed layout (stock on the right)</label>
       <div class="dialog-actions">
