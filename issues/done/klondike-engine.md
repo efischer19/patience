@@ -25,7 +25,7 @@ Resolved: 2026-11-29, branch `agent/klondike-engine`: rules, deal, undo, auto-co
 ## For the reviewer
 
 - **What:** Klondike as pure functions over an immutable, JSON state (ADR-003). Covers `deal`, `applyMove`, `legalMoves`, `isWon`, `canAutoComplete`/`autoCompleteMoves`, `bestDestination` (tap-to-move), undo history, and `isGame` guards for saved games (ADR-002's stand-in for Zod).
-- **Check:** `src/core/klondike.ts:118` is the move-validation order. `src/core/klondike.ts:183`: draw three puts the last-drawn card on top, and recycling restores the original stock order. `src/core/history.ts:29`: undo counts as a move, which is a judgement call. `src/core/guard.ts:38`: a saved state must hold each of the 52 cards exactly once.
+- **Check:** `src/core/klondike.ts:126` is the move-validation order. `src/core/klondike.ts:176`: draw three puts the last-drawn card on top, and recycling restores the original stock order. `src/core/history.ts:28`: undo counts as a move, which is a judgement call. `src/core/guard.ts:43`: a saved state must hold each of the 52 cards exactly once.
 - **Tested:** `npm test` gives 22 passing. That includes 50 seeds × 300 random legal moves, with every state re-checked by the guard.
 - **On merge:** nothing visible yet. The UI comes next.
 - **Left:** draw-3 UI and scoring (a later issue), and the variant interface (`more-variants`).
