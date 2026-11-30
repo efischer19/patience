@@ -20,7 +20,7 @@ import { cs } from "./helpers.js";
 
 
 /** A state with only the given cards (not a full deck; fine for rule tests). */
-function state(p: { stock?: string; waste?: string; foundations?: string[]; tableau?: string[]; drawCount?: 1 | 3 }): KlondikeState {
+function state(p: { stock?: string; waste?: string; foundations?: string[]; tableau?: string[]; drawCount?: 1 | 3; score?: number }): KlondikeState {
   return {
     variant: "klondike",
     seed: 0,
@@ -31,6 +31,7 @@ function state(p: { stock?: string; waste?: string; foundations?: string[]; tabl
     tableau: Array.from({ length: 7 }, (_, i) => cs(p.tableau?.[i] ?? "")),
     moves: 0,
     recycles: 0,
+    score: p.score ?? 0,
   };
 }
 
@@ -206,4 +207,28 @@ test("the storage guard accepts real games and rejects tampered ones", () => {
   const badCard = { ...g.state, stock: [{ suit: "X", rank: 1, faceUp: false }, ...g.state.stock.slice(1)] };
   assert.equal(isKlondikeState(badCard), false);
   assert.equal(newDeck().length, 52);
+});
+
+test("scoring: foundations pay, taking cards back costs, turning up pays", () => {
+  let s = state({ waste: "H1", tableau: ["C5- H2", "S3"] });
+  s = ok(s, mv(W, F(0)));
+  assert.equal(s.score, 10);
+  s = ok(s, mv(T(0), F(0)));
+  assert.equal(s.score, 25, "+10 to foundation, +5 for turning up the 5 of clubs");
+  s = ok(s, mv(F(0), T(1)));
+  assert.equal(s.score, 10, "-15 for taking a card off a foundation");
+  assert.equal(ok(state({ waste: "H12", tableau: ["S13"] }), mv(W, T(0))).score, 5);
+  assert.equal(ok(state({ tableau: ["S9", "H8"] }), mv(T(1), T(0))).score, 0);
+});
+
+test("scoring: recycling the waste costs more in draw one, and never goes below zero", () => {
+  assert.equal(ok(state({ waste: "S1", score: 150 }), { type: "draw" }).score, 50);
+  assert.equal(ok(state({ waste: "S1", score: 150, drawCount: 3 }), { type: "draw" }).score, 130);
+  assert.equal(ok(state({ waste: "S1", score: 30 }), { type: "draw" }).score, 0);
+});
+
+test("undo restores the score", () => {
+  const r = play(newGame(42), { type: "draw" });
+  assert.ok(r.ok);
+  assert.equal(undo(r.game).state.score, 0);
 });

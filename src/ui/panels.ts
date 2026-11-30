@@ -49,8 +49,10 @@ export function bindSettings(dialog: HTMLDialogElement, settings: Settings, onCh
   };
   set("draw", String(settings.drawCount));
   set("theme", settings.theme);
-  const leftHanded = form.querySelector<HTMLInputElement>('input[name="left-handed"]');
-  if (leftHanded) leftHanded.checked = settings.leftHanded;
+  for (const [name, on] of [["left-handed", settings.leftHanded], ["show-score", settings.showScore], ["show-timer", settings.showTimer]] as const) {
+    const box = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    if (box) box.checked = on;
+  }
 
   form.addEventListener("change", () => {
     const data = new FormData(form);
@@ -60,6 +62,8 @@ export function bindSettings(dialog: HTMLDialogElement, settings: Settings, onCh
       drawCount: data.get("draw") === "3" ? 3 : 1,
       theme: theme === "light" || theme === "dark" ? theme : "system",
       leftHanded: data.get("left-handed") === "on",
+      showScore: data.get("show-score") === "on",
+      showTimer: data.get("show-timer") === "on",
     });
   });
 }
