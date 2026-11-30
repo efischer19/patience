@@ -4,6 +4,7 @@ import { type Game, canUndo, newGame, play, undo } from "./core/history.js";
 import { type Move, autoCompleteMoves, canAutoComplete, isWon, pile } from "./core/klondike.js";
 import { randomSeed } from "./core/rng.js";
 import { Board, pileName } from "./ui/board.js";
+import { setUpUpdates } from "./ui/updates.js";
 
 const $ = <T extends HTMLElement>(selector: string): T => {
   const el = document.querySelector<T>(selector);
@@ -104,6 +105,8 @@ async function finish(): Promise<void> {
 }
 
 function startNew(): void {
+  // A waiting update loads now, between games, instead of mid-game.
+  if (updates.waiting()) return updates.apply();
   game = newGame(randomSeed(), game.state.drawCount);
   history.replaceState(null, "", location.pathname);
   update();
@@ -143,5 +146,7 @@ document.addEventListener("keydown", (e) => {
     requestNew();
   }
 });
+
+const updates = setUpUpdates({ onNewDeal: requestNew, announce });
 
 update();
