@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type Card, type Rank, type Suit, SUITS, newDeck } from "../src/core/cards.js";
+import { SUITS, newDeck } from "../src/core/cards.js";
 import {
   type KlondikeState,
   type Move,
@@ -16,14 +16,8 @@ import {
 import { isGame, isKlondikeState } from "../src/core/guard.js";
 import { canUndo, newGame, play, undo } from "../src/core/history.js";
 import { mulberry32 } from "../src/core/rng.js";
+import { cs } from "./helpers.js";
 
-/** "H12" → queen of hearts, face up; "H12-" → face down. */
-function c(spec: string): Card {
-  const m = /^([SHDC])(\d+)(-?)$/.exec(spec);
-  if (!m) throw new Error(`bad card ${spec}`);
-  return { suit: m[1] as Suit, rank: Number(m[2]) as Rank, faceUp: m[3] !== "-" };
-}
-const cs = (specs: string) => (specs ? specs.split(" ").map(c) : []);
 
 /** A state with only the given cards (not a full deck; fine for rule tests). */
 function state(p: { stock?: string; waste?: string; foundations?: string[]; tableau?: string[]; drawCount?: 1 | 3 }): KlondikeState {

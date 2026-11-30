@@ -7,5 +7,5 @@
     "rootDir": ".",
     "outDir": "dist-test"
   },
-  "include": ["src/core", "test"]
+  "include": ["src/core", "src/ui/layout.ts", "test"]
 }
