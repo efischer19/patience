@@ -6,8 +6,8 @@ import { VARIANTS, variantOf } from "./core/variants.js";
 import { MODE_NAMES, type SavedGame, type Settings, modeOf, recordAbandoned, recordPlayed, recordWin } from "./core/records.js";
 import { randomSeed } from "./core/rng.js";
 import { Board, pileName } from "./ui/board.js";
-import { applyTheme, bindSettings, formatDuration, renderStats } from "./ui/panels.js";
-import { loadGame, loadSettings, loadStats, saveGame, saveSettings, saveStats } from "./ui/storage.js";
+import { applyTheme, bindSettings, fillSettings, formatDuration, renderStats, toggledTheme } from "./ui/panels.js";
+import { KEYS, loadGame, loadSettings, loadStats, saveGame, saveSettings, saveStats } from "./ui/storage.js";
 import { setUpUpdates } from "./ui/updates.js";
 
 const $ = <T extends HTMLElement>(selector: string): T => {
@@ -273,6 +273,23 @@ bindSettings(settingsDialog, settings, (next) => {
   // An untouched deal is simply replaced; a game in progress keeps going.
   if (!saved.counted) startNew();
   else announce(`${MODE_NAMES[nextMode]} starts with your next deal.`);
+});
+
+$<HTMLButtonElement>("#theme-toggle").addEventListener("click", () => {
+  settings = { ...settings, theme: toggledTheme(settings.theme) };
+  saveSettings(settings);
+  applyTheme(settings.theme);
+  fillSettings(settingsDialog, settings);
+});
+
+// Another tab changed the settings: follow its theme (MWG: keep tabs in sync).
+addEventListener("storage", (e) => {
+  if (e.key !== KEYS.settings) return;
+  const next = loadSettings();
+  if (next.theme === settings.theme) return;
+  settings = { ...settings, theme: next.theme };
+  applyTheme(settings.theme);
+  fillSettings(settingsDialog, settings);
 });
 
 document.addEventListener("keydown", (e) => {

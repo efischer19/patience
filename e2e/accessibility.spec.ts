@@ -43,8 +43,8 @@ async function keys(page: Page, ...names: string[]) {
 
 test("every kind of move can be made with the keyboard alone", async ({ page }) => {
   await seed(page);
-  // Tab from the page start: Undo is disabled, so New deal, Menu, then the board.
-  await keys(page, "Tab", "Tab", "Tab");
+  // Tab from the page start: Undo is disabled, so New deal, Theme, Menu, then the board.
+  await keys(page, "Tab", "Tab", "Tab", "Tab");
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Stock, /);
   await expect(page.locator("#board [tabindex='0']")).toHaveCount(1);
 
