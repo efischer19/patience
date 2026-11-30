@@ -34,6 +34,10 @@
       <button type="button" id="menu-button" popovertarget="menu" aria-label="Menu">☰</button>
     </div>
     <ul id="menu" class="menu" popover>
+      <li><button type="button" id="menu-restart">Restart this deal</button></li>
+      <li><button type="button" id="menu-play-deal">Play deal #…</button></li>
+      <li><button type="button" id="menu-share">Share this deal</button></li>
+      <li class="menu-separator" role="separator"></li>
       <li><button type="button" id="menu-stats">Statistics</button></li>
       <li><button type="button" id="menu-settings">Settings</button></li>
       <li><button type="button" id="menu-help">How to play</button></li>
@@ -49,7 +53,7 @@
     <p>This game will be lost.</p>
     <form method="dialog" class="dialog-actions">
       <button value="keep" autofocus>Keep playing</button>
-      <button value="new">New deal</button>
+      <button value="go" id="confirm-action" class="primary">New deal</button>
     </form>
   </dialog>
 
@@ -58,7 +62,8 @@
     <p id="win-text"></p>
     <form method="dialog" class="dialog-actions">
       <button value="close">Admire it</button>
-      <button value="new" autofocus>New deal</button>
+      <button value="replay">Replay this deal</button>
+      <button value="new" class="primary" autofocus>New deal</button>
     </form>
   </dialog>
 
@@ -67,6 +72,7 @@
     <p><strong>Klondike:</strong> build the four foundations up by suit, ace to king. In the columns, stack cards down in alternating colours; only a king can fill an empty column. Tap the stock to draw.</p>
     <p><strong>FreeCell:</strong> every card is dealt face up into eight columns. Build down in alternating colours; each of the four free cells holds one card, and any card can fill an empty column. How many cards you can move together depends on how many free cells and empty columns you have.</p>
     <p><strong>Spider:</strong> two decks in ten columns. Any card can go on a card one higher, but only runs of one suit move together. A complete run from king down to ace goes to the foundations by itself. Tap the stock to deal one card onto every column; every column needs a card first. Choose one, two or four suits in Settings.</p>
+    <p><strong>Deal numbers:</strong> every deal has a number, shown at the top. Restart a deal, play one by its number, or share it with someone so you both get the same cards, all from the menu. The page's address always links to the deal you're playing.</p>
     <p>Score (if shown): in Klondike, +10 for each card onto a foundation, +5 for moving a card from the waste to a column, +5 for turning a card face up, −15 for taking a card back off a foundation, and −100 (draw one) or −20 (draw three) for turning the waste over. In FreeCell, +10 onto a foundation and −15 off one. In Spider, +5 for turning a card up and +100 for each finished run.</p>
     <ul>
       <li><strong>Tap</strong> a card to send it where it best fits, or <strong>drag</strong> it.</li>
@@ -76,6 +82,19 @@
     </ul>
     <form method="dialog" class="dialog-actions">
       <button value="close" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="play-deal" aria-labelledby="play-deal-title" closedby="any">
+    <h2 id="play-deal-title">Play a deal by number</h2>
+    <form method="dialog" class="deal-form">
+      <label for="deal-number">Deal number</label>
+      <input id="deal-number" name="deal" type="text" inputmode="numeric" autocomplete="off" required pattern="\s*#?\s*[0-9]{1,10}\s*" aria-describedby="deal-number-hint" autofocus>
+      <p id="deal-number-hint" class="note">Any whole number from 0 to 4294967295. It's dealt as <span id="play-deal-mode"></span>; change the game in Settings.</p>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="play" class="primary">Play</button>
+      </div>
     </form>
   </dialog>
 
