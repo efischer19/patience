@@ -233,3 +233,40 @@ kbd {
   dialog[open] { animation: rise 200ms ease-out; }
 }
 @keyframes rise { from { opacity: 0; translate: 0 1rem; } }
+
+.sprite { position: absolute; }
+
+/* ---- update notice (popover="manual"; MWG persistent toast) ---- */
+
+.toast {
+  position: fixed;
+  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  max-width: min(24rem, calc(100vw - 2rem));
+  border: 0;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--dialog-bg);
+  color: var(--dialog-ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.toast p { margin: 0 0 0.5rem; }
+.toast-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+.toast button {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1));
+}
+.toast #update-now { background: var(--accent); color: light-dark(#fff, #10231a); }
+.toast :where(button):focus-visible { outline-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition: opacity 200ms ease-out, translate 200ms ease-out, display 200ms, overlay 200ms;
+    transition-behavior: allow-discrete;
+  }
+  .toast:not(:popover-open) { opacity: 0; translate: 0 1rem; }
+  @starting-style {
+    .toast:popover-open { opacity: 0; translate: 0 1rem; }
+  }
+}

@@ -8,6 +8,10 @@
   <meta name="theme-color" content="#0f2a1e" media="(prefers-color-scheme: dark)">
   <title>Patience</title>
   <meta name="description" content="Free, offline solitaire. No account, no ads.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./main.js"></script>
 </head>
@@ -59,7 +63,17 @@
     </form>
   </dialog>
 
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <div class="toasts" role="region" aria-label="Notifications">
+    <div id="update-toast" class="toast" popover="manual">
+      <p>A new version of Patience is ready. It loads when you start your next deal.</p>
+      <div class="toast-actions">
+        <button type="button" id="update-now">New deal now</button>
+        <button type="button" popovertarget="update-toast" popovertargetaction="hide">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <svg class="sprite" width="0" height="0" aria-hidden="true">
     <symbol id="suit-H" viewBox="0 0 100 100"><path d="M50 92C20 70 4 52 4 32 4 16 16 6 29 6c10 0 17 6 21 14C54 12 61 6 71 6c13 0 25 10 25 26 0 20-16 38-46 60Z"/></symbol>
     <symbol id="suit-D" viewBox="0 0 100 100"><path d="M50 2 90 50 50 98 10 50Z"/></symbol>
     <symbol id="suit-S" viewBox="0 0 100 100"><path d="M50 4C80 30 96 46 96 62c0 14-10 22-22 22-10 0-17-5-21-12 1 10 5 18 13 24H34c8-6 12-14 13-24-4 7-11 12-21 12C14 84 4 76 4 62 4 46 20 30 50 4Z"/></symbol>
