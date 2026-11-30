@@ -21,14 +21,5 @@ Keep account IDs and ARNs out of this file: the repo is public.
 - 2026-11-29: the steps are written up in [docs/deployment.md](../../docs/deployment.md), steps 1–7. The workflow skips until step 6's variables exist.
 - 2026-11-29: the `eric-fischer.codes` zone is on Cloudflare, not Route 53. Steps 2 and 4 now add the ACM validation record and the `patience` CNAME there, both DNS only (grey cloud). Everything else is unchanged.
 - 2026-11-29, verified by an agent before the first deploy: all five repo variables set (`AWS_ROLE_ARN`, `S3_BUCKET_NAME`, `CLOUDFRONT_DISTRIBUTION_ID`, `SITE_DOMAIN` = `patience.eric-fischer.codes`, `AWS_REGION` = `us-east-1`). `eric-fischer.codes` is served by Cloudflare's nameservers, and `patience` is a DNS-only CNAME to a `cloudfront.net` distribution (CloudFront addresses, not Cloudflare's). The certificate is Amazon-issued for `patience.eric-fischer.codes`, valid to 2027-06-16. `https://patience.eric-fischer.codes/` answered 403 from S3 via CloudFront, which is what an empty private bucket behind OAC returns.
-
-Resolved: 2026-11-29, by the owner (AWS and Cloudflare setup); verified as above. The merge of this change is the first real deploy: see the Deploy run for its commit.
-
-## For the reviewer
-
-- **What:** closes `aws-setup` with the checks above. No code changes.
-- **Check:** the Deploy workflow run for this merge (build, OIDC, S3 sync, invalidation, smoke test).
-- **Tested:** `gh variable list`, `dig`, `openssl s_client`, and `curl -sI` against the live domain.
-- **On merge:** the first real deploy to patience.eric-fischer.codes.
-- **Left:** `voiceover-check`.
-- Manual: none
+- 2026-11-29, **reopened**: the first real deploy (run 46341071972, commit `feb947a`) built and tested fine, then failed at `configure-aws-credentials` with "Not authorized to perform sts:AssumeRoleWithWebIdentity". This repo's OIDC tokens use GitHub's immutable subject, `repo:efischer19@7373924/patience@1477210475:ref:refs/heads/main`, but the trust policy in `docs/deployment.md` (step 5) had the older `repo:efischer19/patience:ref:refs/heads/main`. That was a doc error, now fixed. To do (owner): edit the `patience-prod` role's trust policy to the new subject, then re-run the failed Deploy run.
+- scrymat's deploys fail with the same error and its tokens use the same format, which is probably the "deploys failing since the rename" in its `unblock-aws-deploys` issue. Not filed here: that repo's issue already covers it.

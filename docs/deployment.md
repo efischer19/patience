@@ -56,13 +56,14 @@ Names below are suggestions. Wherever you see `ACCOUNT_ID`, `DISTRIBUTION_ID` or
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:efischer19/patience:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": "repo:efischer19@7373924/patience@1477210475:ref:refs/heads/main"
         }
       }
     }]
   }
   ```
 
+- **The subject uses GitHub's immutable format** (`repo:<owner>@<owner id>/<repo>@<repo id>:…`), which this repo's tokens carry (`gh api repos/efischer19/patience/actions/oidc/customization/sub` shows `use_immutable_subject: true`). A trust policy with the older `repo:efischer19/patience:ref:refs/heads/main` is refused with "Not authorized to perform sts:AssumeRoleWithWebIdentity". The IDs make it safe against the repo being renamed or re-created by someone else. Found on the first real deploy, 2026-11-29.
 - **Permissions:** an inline policy with only what the workflow does:
 
   ```json
