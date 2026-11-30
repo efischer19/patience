@@ -38,6 +38,7 @@ const MAX_CARD_W = 120;
 /** Vertical fan, as a fraction of card height. */
 const FAN_DOWN = 0.12;
 const FAN_UP = 0.27;
+const MIN_TARGET = 24;
 /** Draw-three waste fan, as a fraction of card width. */
 const FAN_WASTE = 0.22;
 
@@ -87,7 +88,8 @@ export function slotPosition(geo: Geometry, pile: PileRef): { x: number; y: numb
 
 /** Vertical offset of each card in a tableau column, squeezed to fit the board. */
 export function tableauOffsets(geo: Geometry, column: readonly Card[]): number[] {
-  const steps = column.slice(0, -1).map((c) => geo.cardH * (c.faceUp ? FAN_UP : FAN_DOWN));
+  // A face-up card's visible strip is a tap target: at least 24px (WCAG 2.5.8) unless squeezed.
+  const steps = column.slice(0, -1).map((c) => (c.faceUp ? Math.max(geo.cardH * FAN_UP, MIN_TARGET) : geo.cardH * FAN_DOWN));
   const room = geo.height - geo.tableauY - geo.cardH - geo.gap;
   const natural = steps.reduce((a, b) => a + b, 0);
   const squeeze = natural > room && natural > 0 ? Math.max(0.25, room / natural) : 1;

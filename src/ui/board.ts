@@ -96,7 +96,8 @@ export class Board {
     root.addEventListener("pointerup", (e) => this.#onPointerUp(e));
     root.addEventListener("pointercancel", () => this.#cancelDrag());
     root.addEventListener("keydown", (e) => this.#onKeyDown(e));
-    root.addEventListener("focusin", (e) => this.#onFocusIn(e));
+    root.addEventListener("focusin", (e) => this.#cursorFromElement(e.target as HTMLElement));
+    root.addEventListener("click", (e) => this.#onClick(e));
   }
 
   render(state: KlondikeState): void {
@@ -132,7 +133,6 @@ export class Board {
     slot.className = `slot slot-${p.kind}`;
     slot.dataset["pile"] = pileKey(p);
     slot.tabIndex = -1;
-    if (p.kind === "stock") slot.addEventListener("click", () => this.#cb.play({ type: "draw" }));
     this.#root.append(slot);
     return slot;
   }
@@ -242,8 +242,7 @@ export class Board {
     this.#focusCursor();
   }
 
-  #onFocusIn(e: FocusEvent): void {
-    const el = e.target as HTMLElement;
+  #cursorFromElement(el: HTMLElement): void {
     const placed = el.dataset["id"] ? this.#placed.get(el.dataset["id"]) : undefined;
     if (placed) this.#cursor = { pile: placed.pile, index: placed.index };
     const key = el.dataset["pile"];
@@ -287,10 +286,6 @@ export class Board {
         else if (inTop) this.#moveCursor(TABLEAU[column] as PileRef);
         break;
       }
-      case "Enter":
-      case " ":
-        this.#activate();
-        break;
       case "Escape":
         if (!this.#held) return;
         this.#held = null;
@@ -303,7 +298,26 @@ export class Board {
     e.preventDefault();
   }
 
-  /** Enter/Space: draw, pick up, or put down at the cursor. */
+  /**
+   * Activation comes through `click`, as for any native button: Enter and
+   * Space from the keyboard, and a screen reader's activate command (which
+   * sends a click with no pointer events). Pointer taps and drags are handled
+   * by the pointer events, so their clicks (detail >= 1) are ignored here,
+   * except on the stock, where a click is simply "draw".
+   */
+  #onClick(e: MouseEvent): void {
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".card, .slot");
+    if (!el || !this.#root.contains(el)) return;
+    this.#cursorFromElement(el);
+    if (el.dataset["pile"] === "stock" && (e.detail !== 0 || !this.#held)) {
+      this.#held = null;
+      this.#cb.play({ type: "draw" });
+      return;
+    }
+    if (e.detail === 0) this.#activate();
+  }
+
+  /** Draw, pick up, or put down at the cursor. */
   #activate(): void {
     const state = this.#state;
     if (!state) return;

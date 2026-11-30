@@ -9,7 +9,8 @@
   --card-red: #c3212e;
   --back-a: light-dark(#7a2f3a, #5b2530);
   --back-b: light-dark(#9a4250, #74323e);
-  --slot: light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.12));
+  /* Empty piles are buttons: their outline needs 3:1 against the felt (WCAG 1.4.11). */
+  --slot: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.4));
   --focus: #ffd54a;
   --held: #ffd54a;
   --radius: calc(var(--card-w, 60px) * 0.09);
@@ -56,7 +57,7 @@ body {
 }
 .bar h1 { font-size: 1.1rem; margin: 0; letter-spacing: 0.04em; }
 .stat { margin: 0; font-variant-numeric: tabular-nums; }
-.stat .label { opacity: 0.75; font-size: 0.85em; }
+.stat .label { opacity: 0.85; font-size: 0.85em; }
 .actions { margin-inline-start: auto; display: flex; gap: 0.5rem; }
 
 button {
@@ -118,6 +119,7 @@ button {
   font-size: calc(var(--card-w) * 0.5);
   color: var(--slot);
 }
+.slot-foundation::after, .slot-stock.empty::after { opacity: 0.6; }
 .slot-foundation::after {
   content: "A";
   position: absolute;
@@ -182,6 +184,13 @@ button {
   font-weight: 600;
 }
 
+/* Two-tone ring: yellow shows against the felt, the dark inner ring against
+   neighbouring card faces (yellow alone is 1.4:1 on a card). */
+:is(.card, .slot):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--card-black);
+}
 .card.held { box-shadow: 0 0 0 3px var(--held), 0 6px 14px rgb(0 0 0 / 0.35); }
 .card.dragging { cursor: grabbing; box-shadow: 0 10px 22px rgb(0 0 0 / 0.4); }
 
@@ -197,6 +206,8 @@ button {
 @media (forced-colors: active) {
   .card, .slot { border: 1px solid CanvasText; }
   .card.held { outline: 3px solid Highlight; }
+  /* Keep the back pattern, or face-down cards look like blank face-up ones. */
+  .card.down { forced-color-adjust: none; }
 }
 
 /* ---- dialogs ---- */
