@@ -2,7 +2,7 @@
 
 Opened 2026-11-29. Needs: agent
 Priority: later
-Blocked by: [persistence-and-stats](persistence-and-stats.md)
+Blocked by: [persistence-and-stats](../done/persistence-and-stats.md)
 
 ## Why
 

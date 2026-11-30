@@ -23,8 +23,13 @@
     <nav class="actions" aria-label="Game">
       <button type="button" id="undo" aria-keyshortcuts="U Control+Z Meta+Z">Undo</button>
       <button type="button" id="new" aria-keyshortcuts="N">New deal</button>
-      <button type="button" id="help-button" aria-label="How to play">?</button>
+      <button type="button" id="menu-button" popovertarget="menu" aria-label="Menu">☰</button>
     </nav>
+    <ul id="menu" class="menu" popover>
+      <li><button type="button" id="menu-stats">Statistics</button></li>
+      <li><button type="button" id="menu-settings">Settings</button></li>
+      <li><button type="button" id="menu-help">How to play</button></li>
+    </ul>
   </header>
 
   <main id="board" class="board" aria-label="Klondike board" aria-describedby="board-help"></main>
@@ -60,6 +65,40 @@
     </ul>
     <form method="dialog" class="dialog-actions">
       <button value="close" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="stats" aria-labelledby="stats-title" closedby="any">
+    <h2 id="stats-title">Statistics</h2>
+    <table class="stats-table">
+      <thead><tr><td></td><th scope="col">Draw one</th><th scope="col">Draw three</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note">Kept on this device only.</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="close" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title" closedby="any">
+    <h2 id="settings-title">Settings</h2>
+    <form method="dialog" class="settings-form">
+      <fieldset>
+        <legend>Draw</legend>
+        <label><input type="radio" name="draw" value="1"> One card</label>
+        <label><input type="radio" name="draw" value="3"> Three cards</label>
+        <p class="note">Takes effect with your next deal.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Theme</legend>
+        <label><input type="radio" name="theme" value="system"> Match device</label>
+        <label><input type="radio" name="theme" value="light"> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </fieldset>
+      <label class="switch-row"><input type="checkbox" name="left-handed"> Left-handed layout (stock on the right)</label>
+      <div class="dialog-actions">
+        <button value="close" autofocus>Done</button>
+      </div>
     </form>
   </dialog>
 

@@ -270,3 +270,47 @@ kbd {
     .toast:popover-open { opacity: 0; translate: 0 1rem; }
   }
 }
+
+/* ---- theme override (settings) ---- */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---- menu (popover; MWG: a menu of actions is not a dialog) ---- */
+.menu {
+  position: fixed;
+  inset: calc(3.5rem + env(safe-area-inset-top)) calc(0.75rem + env(safe-area-inset-right)) auto auto;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--dialog-bg);
+  color: var(--dialog-ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  transform-origin: top right;
+}
+.menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  text-align: start;
+  border-radius: 0.5rem;
+  background: transparent;
+}
+.menu button:hover { background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1)); }
+.menu :where(button):focus-visible { outline-color: var(--accent); outline-offset: -3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu:popover-open { animation: rise 150ms ease-out; }
+}
+
+/* ---- stats and settings ---- */
+.stats-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.stats-table :is(th, td) { padding: 0.35rem 0.5rem; text-align: end; }
+.stats-table tbody th { text-align: start; font-weight: 500; }
+.stats-table tbody tr + tr { border-top: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); }
+.note { font-size: 0.85em; opacity: 0.75; margin: 0.5rem 0 0; }
+.settings-form fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.settings-form legend { font-weight: 600; margin-bottom: 0.25rem; }
+.settings-form label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.settings-form input { accent-color: var(--accent); width: 1.2rem; height: 1.2rem; }

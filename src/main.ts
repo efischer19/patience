@@ -1,9 +1,12 @@
-/** App glue: one game, the toolbar, the dialogs, and auto-complete. */
+/** App glue: the saved game, the toolbar, the dialogs, stats, settings, and auto-complete. */
 import { cardName } from "./core/cards.js";
 import { type Game, canUndo, newGame, play, undo } from "./core/history.js";
 import { type Move, autoCompleteMoves, canAutoComplete, isWon, pile } from "./core/klondike.js";
+import { type SavedGame, type Settings, recordAbandoned, recordPlayed, recordWin } from "./core/records.js";
 import { randomSeed } from "./core/rng.js";
 import { Board, pileName } from "./ui/board.js";
+import { applyTheme, bindSettings, formatDuration, renderStats } from "./ui/panels.js";
+import { loadGame, loadSettings, loadStats, saveGame, saveSettings, saveStats } from "./ui/storage.js";
 import { setUpUpdates } from "./ui/updates.js";
 
 const $ = <T extends HTMLElement>(selector: string): T => {
@@ -22,16 +25,56 @@ const confirmNew = $<HTMLDialogElement>("#confirm-new");
 const winDialog = $<HTMLDialogElement>("#win");
 const winText = $<HTMLElement>("#win-text");
 const helpDialog = $<HTMLDialogElement>("#help");
+const statsDialog = $<HTMLDialogElement>("#stats");
+const settingsDialog = $<HTMLDialogElement>("#settings");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-let game: Game = newGame(seedFromUrl() ?? randomSeed());
+let settings: Settings = loadSettings();
+let stats = loadStats();
+let saved: SavedGame = startingGame();
 let finishing = false;
+/** When the clock last started running (performance.now()), or null while stopped. */
+let runningSince: number | null = null;
 
-function seedFromUrl(): number | null {
-  const raw = new URLSearchParams(location.search).get("deal");
-  const n = raw === null ? NaN : Number(raw);
-  return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : null;
+function fresh(seed: number): SavedGame {
+  return { version: 1, game: newGame(seed, settings.drawCount), elapsedMs: 0, counted: false, won: false };
 }
+
+/** Resume the saved game, unless the URL asks for a particular deal or a new one. */
+function startingGame(): SavedGame {
+  const params = new URLSearchParams(location.search);
+  const previous = loadGame();
+  const raw = params.get("deal");
+  const wanted = raw === null ? NaN : Number(raw);
+  const deal = Number.isInteger(wanted) && wanted >= 0 && wanted <= 0xffffffff ? wanted : null;
+  const wantsNew = params.has("new") || (deal !== null && previous?.game.state.seed !== deal);
+  if (previous && !wantsNew && !previous.won) return previous;
+  if (previous?.counted && !previous.won) {
+    stats = recordAbandoned(stats, previous.game.state.drawCount);
+    saveStats(stats);
+  }
+  if (params.has("new")) history.replaceState(null, "", location.pathname);
+  return fresh(deal ?? randomSeed());
+}
+
+// ---- the clock: only active play counts ----
+
+const clockShouldRun = () => saved.counted && !saved.won && document.visibilityState === "visible";
+
+function syncClock(): void {
+  const now = performance.now();
+  if (runningSince !== null) {
+    saved = { ...saved, elapsedMs: saved.elapsedMs + Math.round(now - runningSince) };
+  }
+  runningSince = clockShouldRun() ? now : null;
+}
+
+function persist(): void {
+  syncClock();
+  saveGame(saved);
+}
+
+// ---- moves ----
 
 function announce(message: string): void {
   // Clear first so repeating the same message is still read out.
@@ -53,15 +96,27 @@ function describe(move: Move, before: Game, after: Game): string {
   return `Moved ${what} to ${pileName(move.to)}.${wasDown && flipped ? ` Turned up ${cardName(flipped)}.` : ""}`;
 }
 
+/** Apply a move to the saved game, counting the deal as played on its first move. */
+function commit(move: Move): string | null {
+  const result = play(saved.game, move);
+  if (!result.ok) return capitalise(result.error) + ".";
+  syncClock();
+  if (!saved.counted) {
+    stats = recordPlayed(stats, saved.game.state.drawCount);
+    saveStats(stats);
+  }
+  saved = { ...saved, game: result.game, counted: true };
+  return null;
+}
+
 const board = new Board(boardEl, {
   play(move) {
     if (finishing) return "Finishing the game…";
-    const result = play(game, move);
-    if (!result.ok) return capitalise(result.error) + ".";
-    const before = game;
-    game = result.game;
+    const before = saved.game;
+    const error = commit(move);
+    if (error) return error;
     update();
-    announce(describe(move, before, game));
+    announce(describe(move, before, saved.game));
     afterMove();
     return null;
   },
@@ -73,17 +128,27 @@ function capitalise(s: string): string {
 }
 
 function update(): void {
-  board.render(game.state);
-  movesEl.textContent = String(game.state.moves);
-  dealEl.textContent = `#${game.state.seed}`;
-  undoButton.disabled = !canUndo(game) || finishing;
+  const { state } = saved.game;
+  board.render(state);
+  movesEl.textContent = String(state.moves);
+  dealEl.textContent = `#${state.seed}${state.drawCount === 3 ? " · draw 3" : ""}`;
+  undoButton.disabled = !canUndo(saved.game) || finishing;
+  persist();
 }
 
 function afterMove(): void {
-  if (isWon(game.state)) {
-    winText.textContent = `Deal #${game.state.seed}, in ${game.state.moves} moves.`;
+  const { state } = saved.game;
+  if (isWon(state)) {
+    if (!saved.won) {
+      syncClock();
+      saved = { ...saved, won: true };
+      stats = recordWin(stats, state.drawCount, state.moves, saved.elapsedMs);
+      saveStats(stats);
+      persist();
+    }
+    winText.textContent = `Deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}.`;
     winDialog.showModal();
-  } else if (canAutoComplete(game.state)) {
+  } else if (canAutoComplete(state)) {
     void finish();
   }
 }
@@ -92,10 +157,8 @@ function afterMove(): void {
 async function finish(): Promise<void> {
   finishing = true;
   announce("Finishing the game.");
-  for (const move of autoCompleteMoves(game.state)) {
-    const result = play(game, move);
-    if (!result.ok) break;
-    game = result.game;
+  for (const move of autoCompleteMoves(saved.game.state)) {
+    if (commit(move)) break;
     update();
     await new Promise((resolve) => setTimeout(resolve, reducedMotion.matches ? 0 : 90));
   }
@@ -105,36 +168,75 @@ async function finish(): Promise<void> {
 }
 
 function startNew(): void {
-  // A waiting update loads now, between games, instead of mid-game.
-  if (updates.waiting()) return updates.apply();
-  game = newGame(randomSeed(), game.state.drawCount);
+  syncClock();
+  if (saved.counted && !saved.won) {
+    stats = recordAbandoned(stats, saved.game.state.drawCount);
+    saveStats(stats);
+  }
+  saved = fresh(randomSeed());
   history.replaceState(null, "", location.pathname);
+  persist();
+  // A waiting update loads now, between games: the page reloads into the new deal.
+  if (updates.waiting()) return updates.apply();
   update();
-  announce(`New deal, number ${game.state.seed}.`);
+  announce(`New deal, number ${saved.game.state.seed}.`);
 }
 
 function requestNew(): void {
-  if (game.state.moves === 0 || isWon(game.state)) return startNew();
+  if (!saved.counted || saved.won) return startNew();
   confirmNew.returnValue = "";
   confirmNew.showModal();
 }
 
 function doUndo(): void {
-  if (finishing || !canUndo(game)) return;
-  game = undo(game);
+  if (finishing || !canUndo(saved.game)) return;
+  saved = { ...saved, game: undo(saved.game) };
   update();
   announce("Undone.");
 }
 
+// ---- toolbar, menu and dialogs ----
+
+const menu = $<HTMLElement>("#menu");
+const closeMenu = () => {
+  if (Object.hasOwn(HTMLElement.prototype, "popover")) menu.hidePopover();
+  else menu.hidden = true;
+};
+const openFromMenu = (dialog: HTMLDialogElement, before?: () => void) => () => {
+  closeMenu();
+  before?.();
+  dialog.showModal();
+};
+
 undoButton.addEventListener("click", doUndo);
-$<HTMLButtonElement>("#help-button").addEventListener("click", () => helpDialog.showModal());
 newButton.addEventListener("click", requestNew);
+$<HTMLButtonElement>("#menu-help").addEventListener("click", openFromMenu(helpDialog));
+$<HTMLButtonElement>("#menu-stats").addEventListener("click", openFromMenu(statsDialog, () => renderStats(statsDialog, stats)));
+$<HTMLButtonElement>("#menu-settings").addEventListener("click", openFromMenu(settingsDialog));
+if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+  // Popover is Baseline newly available: without it, toggle the menu by hand.
+  menu.hidden = true;
+  $<HTMLButtonElement>("#menu-button").addEventListener("click", () => (menu.hidden = !menu.hidden));
+}
+
 confirmNew.addEventListener("close", () => {
   if (confirmNew.returnValue === "new") startNew();
 });
 winDialog.addEventListener("close", () => {
   if (winDialog.returnValue === "new") startNew();
 });
+
+bindSettings(settingsDialog, settings, (next) => {
+  const drawChanged = next.drawCount !== settings.drawCount;
+  settings = next;
+  saveSettings(settings);
+  applyTheme(settings.theme);
+  board.setLeftHanded(settings.leftHanded);
+  if (drawChanged) {
+    announce(`Draw ${settings.drawCount === 3 ? "three" : "one"} starts with your next deal.`);
+  }
+});
+
 document.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || document.querySelector("dialog[open]")) return;
   const mod = e.ctrlKey || e.metaKey;
@@ -146,7 +248,12 @@ document.addEventListener("keydown", (e) => {
     requestNew();
   }
 });
+document.addEventListener("visibilitychange", persist);
+addEventListener("pagehide", persist);
 
 const updates = setUpUpdates({ onNewDeal: requestNew, announce });
 
+applyTheme(settings.theme);
+board.setLeftHanded(settings.leftHanded);
 update();
+if (saved.game.state.moves > 0) announce(`Resumed deal ${saved.game.state.seed}.`);
