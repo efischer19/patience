@@ -18,6 +18,8 @@ function position() {
   const rest = ["S", "H", "D", "C"].flatMap((s) => Array.from({ length: 13 }, (_, i) => down(s, i + 1))).filter((c) => !used.has(`${c.suit}${c.rank}`));
   const state = {
     variant: "klondike", seed: 5, drawCount: 1,
+    suits: 4,
+    cells: [],
     stock: [...rest, down("S", 6)], waste: [], foundations, tableau,
     moves: 0, recycles: 0, score: 0,
   };

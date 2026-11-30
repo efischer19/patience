@@ -1,7 +1,8 @@
 /** App glue: the saved game, the toolbar, the dialogs, stats, settings, and auto-complete. */
 import { cardName } from "./core/cards.js";
 import { type Game, canUndo, newGame, play, undo } from "./core/history.js";
-import { type Move, autoCompleteMoves, canAutoComplete, isWon, pile } from "./core/klondike.js";
+import { type Move, pile } from "./core/table.js";
+import { variantOf } from "./core/variants.js";
 import { type SavedGame, type Settings, recordAbandoned, recordPlayed, recordWin } from "./core/records.js";
 import { randomSeed } from "./core/rng.js";
 import { Board, pileName } from "./ui/board.js";
@@ -39,7 +40,7 @@ let finishing = false;
 let runningSince: number | null = null;
 
 function fresh(seed: number): SavedGame {
-  return { version: 1, game: newGame(seed, settings.drawCount), elapsedMs: 0, counted: false, won: false };
+  return { version: 1, game: newGame("klondike", seed, { drawCount: settings.drawCount }), elapsedMs: 0, counted: false, won: false };
 }
 
 /** Resume the saved game, unless the URL asks for a particular deal or a new one. */
@@ -159,7 +160,7 @@ function update(): void {
 
 function afterMove(): void {
   const { state } = saved.game;
-  if (isWon(state)) {
+  if (variantOf(state).isWon(state)) {
     if (!saved.won) {
       syncClock();
       saved = { ...saved, won: true };
@@ -170,7 +171,7 @@ function afterMove(): void {
     const score = settings.showScore ? `, scoring ${state.score}` : "";
     winText.textContent = `Deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}${score}.`;
     winDialog.showModal();
-  } else if (canAutoComplete(state)) {
+  } else if (variantOf(state).canAutoComplete(state)) {
     void finish();
   }
 }
@@ -179,7 +180,7 @@ function afterMove(): void {
 async function finish(): Promise<void> {
   finishing = true;
   announce("Finishing the game.");
-  for (const move of autoCompleteMoves(saved.game.state)) {
+  for (const move of variantOf(saved.game.state).autoCompleteMoves(saved.game.state)) {
     if (commit(move)) break;
     update();
     await new Promise((resolve) => setTimeout(resolve, reducedMotion.matches ? 0 : 90));

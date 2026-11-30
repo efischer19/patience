@@ -54,6 +54,8 @@ test("auto-complete finishes a nearly won game and the win is counted", async ({
     variant: "klondike",
     seed: 99,
     drawCount: 1,
+    suits: 4,
+    cells: [],
     stock: [],
     waste: [up("C", 13)],
     foundations: suits.map((s) => Array.from({ length: 12 }, (_, i) => up(s, i + 1))),

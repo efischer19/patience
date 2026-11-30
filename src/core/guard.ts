@@ -2,9 +2,10 @@
  * Hand-written checks for data that comes from storage (ADR-002: no Zod).
  * Keep each guard next to the shape it checks, and test it.
  */
-import { type Card, RANKS, SUITS } from "./cards.js";
+import { type Card, RANKS, SUITS, cardId } from "./cards.js";
 import type { Game } from "./history.js";
-import { FOUNDATION_COUNT, type KlondikeState, TABLEAU_COUNT } from "./klondike.js";
+import type { TableState } from "./table.js";
+import { VARIANTS } from "./variants.js";
 
 type Unknown = Record<string, unknown>;
 
@@ -16,34 +17,40 @@ export function isCard(v: unknown): v is Card {
     isObject(v) &&
     (SUITS as readonly unknown[]).includes(v["suit"]) &&
     (RANKS as readonly unknown[]).includes(v["rank"]) &&
-    typeof v["faceUp"] === "boolean"
+    typeof v["faceUp"] === "boolean" &&
+    (v["copy"] === undefined || isCount(v["copy"]))
   );
 }
 
 const isPile = (v: unknown): v is Card[] => Array.isArray(v) && v.every(isCard);
 const isPiles = (v: unknown, length: number): v is Card[][] => Array.isArray(v) && v.length === length && v.every(isPile);
 
-/** Shape, and that the 52 cards are each there exactly once. */
-export function isKlondikeState(v: unknown): v is KlondikeState {
+/** Shape, pile counts for its variant, and exactly that variant's cards, each once. */
+export function isTableState(v: unknown): v is TableState {
+  if (!isObject(v) || typeof v["variant"] !== "string" || !Object.hasOwn(VARIANTS, v["variant"])) return false;
+  const variant = VARIANTS[v["variant"] as keyof typeof VARIANTS];
+  if (!variant) return false;
+  const suits = v["suits"];
   if (
-    !isObject(v) ||
-    v["variant"] !== "klondike" ||
     !isCount(v["seed"]) ||
     (v["drawCount"] !== 1 && v["drawCount"] !== 3) ||
+    (suits !== 1 && suits !== 2 && suits !== 4) ||
     !isPile(v["stock"]) ||
     !isPile(v["waste"]) ||
-    !isPiles(v["foundations"], FOUNDATION_COUNT) ||
-    !isPiles(v["tableau"], TABLEAU_COUNT) ||
+    !isPiles(v["cells"], variant.piles.cells) ||
+    !isPiles(v["foundations"], variant.piles.foundations) ||
+    !isPiles(v["tableau"], variant.piles.tableau) ||
     !isCount(v["moves"]) ||
     !isCount(v["recycles"]) ||
     !isCount(v["score"])
   ) {
     return false;
   }
-  const all = [v["stock"], v["waste"], ...v["foundations"], ...v["tableau"]].flat();
-  return all.length === 52 && new Set(all.map((c) => `${c.suit}${c.rank}`)).size === 52;
+  const held = [v["stock"], v["waste"], ...v["cells"], ...v["foundations"], ...v["tableau"]].flat().map(cardId).sort();
+  const expected = variant.deck({ suits }).map(cardId).sort();
+  return held.length === expected.length && new Set(held).size === held.length && held.every((id, i) => id === expected[i]);
 }
 
 export function isGame(v: unknown): v is Game {
-  return isObject(v) && isKlondikeState(v["state"]) && Array.isArray(v["past"]) && v["past"].every(isKlondikeState);
+  return isObject(v) && isTableState(v["state"]) && Array.isArray(v["past"]) && v["past"].every(isTableState);
 }

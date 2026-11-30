@@ -5,7 +5,7 @@
  */
 import { isGame } from "./guard.js";
 import type { Game } from "./history.js";
-import type { DrawCount } from "./klondike.js";
+import type { DrawCount } from "./table.js";
 
 type Unknown = Record<string, unknown>;
 const isObject = (v: unknown): v is Unknown => typeof v === "object" && v !== null && !Array.isArray(v);
