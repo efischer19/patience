@@ -18,3 +18,6 @@ Status: in-progress (2026-11-29, agent/variant-interface, then agent/freecell an
 ## Notes
 
 Deals come from our own seeded PRNG, not any product's deal numbers.
+
+- 2026-11-29, part 1 (#11): `Variant` interface and shared `TableState` (ADR-004, Proposed). Klondike moved onto it with no visible change.
+- 2026-11-29, part 2 (`agent/freecell`): FreeCell. Eight face-up columns, four free cells, and run moves capped at (free cells + 1) × 2^(empty columns), with the target column not counted if it's empty. Auto-complete starts once every column runs high to low. Tap order is foundation, column, empty column, free cell. Adds a Game choice in Settings (an untouched deal switches straight away; a game in progress keeps going), `?game=freecell&deal=N` links, and stats per mode (`klondike-1`, `klondike-3`, `freecell`, `spider-*`), with version 1 stats migrated into Klondike's modes.

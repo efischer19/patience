@@ -1,5 +1,5 @@
 /** The statistics and settings dialogs. */
-import type { ModeStats, Settings, Stats, Theme } from "../core/records.js";
+import { MODE_KEYS, MODE_NAMES, type ModeKey, type ModeStats, type Settings, type Stats, type Theme, statsFor } from "../core/records.js";
 
 export function formatDuration(ms: number): string {
   const total = Math.round(ms / 1000);
@@ -21,14 +21,24 @@ const ROWS: [string, (m: ModeStats) => string][] = [
   ["Fastest win", (m) => (m.fastestMs === null ? "–" : formatDuration(m.fastestMs))],
 ];
 
-export function renderStats(dialog: HTMLDialogElement, stats: Stats): void {
+const cell = (tag: "th" | "td", text: string, scope?: "row" | "col") => {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (scope) el.setAttribute("scope", scope);
+  return el;
+};
+
+/** One column per game mode played so far, plus the current one. */
+export function renderStats(dialog: HTMLDialogElement, stats: Stats, current: ModeKey): void {
+  const head = dialog.querySelector("thead tr");
   const body = dialog.querySelector("tbody");
-  if (!body) return;
+  if (!head || !body) return;
+  const modes = MODE_KEYS.filter((k) => k === current || statsFor(stats, k).played > 0);
+  head.replaceChildren(cell("td", ""), ...modes.map((k) => cell("th", MODE_NAMES[k], "col")));
   body.replaceChildren(
     ...ROWS.map(([label, value]) => {
       const tr = document.createElement("tr");
-      const th = Object.assign(document.createElement("th"), { scope: "row", textContent: label });
-      tr.append(th, Object.assign(document.createElement("td"), { textContent: value(stats.draw1) }), Object.assign(document.createElement("td"), { textContent: value(stats.draw3) }));
+      tr.append(cell("th", label, "row"), ...modes.map((k) => cell("td", value(statsFor(stats, k)))));
       return tr;
     }),
   );
@@ -47,19 +57,31 @@ export function bindSettings(dialog: HTMLDialogElement, settings: Settings, onCh
     const input = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
     if (input) input.checked = true;
   };
+  set("game", settings.game);
   set("draw", String(settings.drawCount));
+  set("suits", String(settings.spiderSuits));
   set("theme", settings.theme);
   for (const [name, on] of [["left-handed", settings.leftHanded], ["show-score", settings.showScore], ["show-timer", settings.showTimer]] as const) {
     const box = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
     if (box) box.checked = on;
   }
+  const showOptions = () => {
+    const game = new FormData(form).get("game");
+    form.querySelectorAll<HTMLElement>("[data-for-game]").forEach((el) => (el.hidden = el.dataset["forGame"] !== game));
+  };
+  showOptions();
 
   form.addEventListener("change", () => {
+    showOptions();
     const data = new FormData(form);
     const theme = data.get("theme");
+    const game = data.get("game");
+    const suits = data.get("suits");
     onChange({
       version: 1,
+      game: game === "freecell" || game === "spider" ? game : "klondike",
       drawCount: data.get("draw") === "3" ? 3 : 1,
+      spiderSuits: suits === "2" ? 2 : suits === "4" ? 4 : 1,
       theme: theme === "light" || theme === "dark" ? theme : "system",
       leftHanded: data.get("left-handed") === "on",
       showScore: data.get("show-score") === "on",
