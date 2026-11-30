@@ -44,13 +44,27 @@ export function renderStats(dialog: HTMLDialogElement, stats: Stats, current: Mo
   );
 }
 
+/** Pin or release the colour scheme through <meta name="color-scheme"> (MWG dark-mode-toggle). */
 export function applyTheme(theme: Theme): void {
-  if (theme === "system") delete document.documentElement.dataset["theme"];
-  else document.documentElement.dataset["theme"] = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (meta) meta.content = theme === "system" ? "light dark" : theme;
 }
 
-/** Fill the settings form from `settings`, and report every change. */
-export function bindSettings(dialog: HTMLDialogElement, settings: Settings, onChange: (next: Settings) => void): void {
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+/**
+ * The toolbar toggle: switch to the opposite of what's on screen. If that
+ * matches the device's own setting, go back to following the device rather
+ * than pinning it (so the device's day/night switching keeps working).
+ */
+export function toggledTheme(current: Theme): Theme {
+  const renderedDark = current === "dark" || (current === "system" && systemDark.matches);
+  const target = renderedDark ? "light" : "dark";
+  return target === (systemDark.matches ? "dark" : "light") ? "system" : target;
+}
+
+/** Put the form's controls in line with `settings` (after a change made elsewhere). */
+export function fillSettings(dialog: HTMLDialogElement, settings: Settings): void {
   const form = dialog.querySelector("form");
   if (!form) return;
   const set = (name: string, value: string) => {
@@ -65,6 +79,13 @@ export function bindSettings(dialog: HTMLDialogElement, settings: Settings, onCh
     const box = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
     if (box) box.checked = on;
   }
+}
+
+/** Fill the settings form from `settings`, and report every change. */
+export function bindSettings(dialog: HTMLDialogElement, settings: Settings, onChange: (next: Settings) => void): void {
+  const form = dialog.querySelector("form");
+  if (!form) return;
+  fillSettings(dialog, settings);
   const showOptions = () => {
     const game = new FormData(form).get("game");
     form.querySelectorAll<HTMLElement>("[data-for-game]").forEach((el) => (el.hidden = el.dataset["forGame"] !== game));
