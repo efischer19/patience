@@ -1,4 +1,4 @@
-# AWS and DNS setup for patience.eric-fischer.codes
+# AWS setup, and Cloudflare DNS, for patience.eric-fischer.codes
 
 Opened 2026-11-29. Needs: you
 Priority: now
@@ -19,3 +19,4 @@ The deploy workflow needs a bucket, a distribution, a certificate, DNS and a rol
 Keep account IDs and ARNs out of this file: the repo is public.
 
 - 2026-11-29: the steps are written up in [docs/deployment.md](../../docs/deployment.md), steps 1–7. The workflow skips until step 6's variables exist.
+- 2026-11-29: the `eric-fischer.codes` zone is on Cloudflare, not Route 53. Steps 2 and 4 now add the ACM validation record and the `patience` CNAME there, both DNS only (grey cloud). Everything else is unchanged.
