@@ -1,0 +1,235 @@
+:root {
+  color-scheme: light dark;
+  --felt: light-dark(#1d6b47, #12352a);
+  --felt-edge: light-dark(#175a3b, #0d271f);
+  --ink: light-dark(#f4f7f2, #e7ece6);
+  --card-face: light-dark(#fdfcf8, #e9e6dc);
+  --card-edge: light-dark(#c9c4b5, #8b877b);
+  --card-black: #1b1d22;
+  --card-red: #c3212e;
+  --back-a: light-dark(#7a2f3a, #5b2530);
+  --back-b: light-dark(#9a4250, #74323e);
+  --slot: light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.12));
+  --focus: #ffd54a;
+  --held: #ffd54a;
+  --radius: calc(var(--card-w, 60px) * 0.09);
+  --button-bg: light-dark(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.1));
+  --button-bg-hover: light-dark(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.2));
+  --dialog-bg: light-dark(#fdfcf8, #1f2622);
+  --dialog-ink: light-dark(#1b1d22, #e7ece6);
+  --accent: light-dark(#1d6b47, #6fd3a0);
+  font-family: system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 30%, var(--felt), var(--felt-edge));
+  color: var(--ink);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- toolbar ---- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.75rem;
+}
+.bar h1 { font-size: 1.1rem; margin: 0; letter-spacing: 0.04em; }
+.stat { margin: 0; font-variant-numeric: tabular-nums; }
+.stat .label { opacity: 0.75; font-size: 0.85em; }
+.actions { margin-inline-start: auto; display: flex; gap: 0.5rem; }
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.actions button, .dialog-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: var(--button-bg);
+  transition: background-color 150ms ease-out, scale 150ms ease-out;
+}
+.actions button:hover:not(:disabled), .dialog-actions button:hover { background: var(--button-bg-hover); }
+.actions button:active:not(:disabled), .dialog-actions button:active { scale: 0.96; }
+.actions button:disabled { opacity: 0.45; cursor: default; }
+
+:where(button, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- board ---- */
+
+.board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slot, .card {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: var(--radius);
+  padding: 0;
+}
+
+.slot {
+  background: transparent;
+  border: 2px solid var(--slot);
+  z-index: 0;
+}
+.slot-stock { z-index: 100; }
+.slot-stock:not(.empty) { border-color: transparent; }
+.slot-stock.empty::after {
+  /* recycle mark */
+  content: "↻";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--card-w) * 0.5);
+  color: var(--slot);
+}
+.slot-foundation::after {
+  content: "A";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--card-w) * 0.4);
+  font-weight: 600;
+  color: var(--slot);
+}
+
+.card {
+  background: var(--card-face);
+  color: var(--card-black);
+  border: 1px solid var(--card-edge);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  touch-action: none;
+  cursor: grab;
+}
+.card.suit-H, .card.suit-D { color: var(--card-red); }
+.card.down {
+  cursor: default;
+  border-color: rgb(0 0 0 / 0.35);
+  background:
+    repeating-linear-gradient(45deg, var(--back-a) 0 6%, var(--back-b) 6% 12%),
+    var(--back-a);
+  box-shadow: inset 0 0 0 calc(var(--card-w) * 0.05) var(--card-face), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.card.down .face { visibility: hidden; }
+
+.face {
+  position: absolute;
+  inset: 0;
+  font-weight: 700;
+  line-height: 1;
+}
+.corner {
+  position: absolute;
+  top: calc(var(--card-w) * 0.05);
+  left: calc(var(--card-w) * 0.07);
+  display: flex;
+  align-items: center;
+  gap: 0.04em;
+  font-size: calc(var(--card-w) * 0.3);
+  letter-spacing: -0.06em;
+}
+.pip { width: 0.75em; height: 0.75em; fill: currentColor; }
+.center {
+  position: absolute;
+  width: 46%;
+  height: 46%;
+  left: 27%;
+  bottom: 14%;
+  fill: currentColor;
+}
+.court {
+  position: absolute;
+  inset: auto 0 10% 0;
+  text-align: center;
+  font-family: ui-serif, Georgia, serif;
+  font-size: calc(var(--card-w) * 0.62);
+  font-weight: 600;
+}
+
+.card.held { box-shadow: 0 0 0 3px var(--held), 0 6px 14px rgb(0 0 0 / 0.35); }
+.card.dragging { cursor: grabbing; box-shadow: 0 10px 22px rgb(0 0 0 / 0.4); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card:not(.dragging) { transition: translate 180ms ease-out, box-shadow 150ms ease-out; }
+  .card.nope { animation: nope 260ms ease-in-out; }
+}
+@keyframes nope {
+  25% { rotate: -4deg; }
+  75% { rotate: 4deg; }
+}
+
+@media (forced-colors: active) {
+  .card, .slot { border: 1px solid CanvasText; }
+  .card.held { outline: 3px solid Highlight; }
+}
+
+/* ---- dialogs ---- */
+
+dialog {
+  border: 0;
+  border-radius: 1rem;
+  padding: 1.25rem 1.5rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  background: var(--dialog-bg);
+  color: var(--dialog-ink);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.4);
+}
+dialog h2 { margin-block: 0 0.5rem; }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dialog-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }
+.dialog-actions button { background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1)); }
+.dialog-actions button[value="new"] { background: var(--accent); color: light-dark(#fff, #10231a); }
+dialog :where(button):focus-visible { outline-color: var(--accent); }
+kbd {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0.05em 0.35em;
+  border: 1px solid currentColor;
+  border-radius: 0.3em;
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: rise 200ms ease-out; }
+}
+@keyframes rise { from { opacity: 0; translate: 0 1rem; } }

@@ -4,11 +4,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1d5c3f" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f2a1e" media="(prefers-color-scheme: dark)">
   <title>Patience</title>
   <meta name="description" content="Free, offline solitaire. No account, no ads.">
+  <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./main.js"></script>
 </head>
 <body>
-  <main>Loading…</main>
+  <header class="bar">
+    <h1>Patience</h1>
+    <p class="stat"><span class="label">Deal</span> <span id="deal"></span></p>
+    <p class="stat"><span class="label">Moves</span> <span id="moves">0</span></p>
+    <nav class="actions" aria-label="Game">
+      <button type="button" id="undo" aria-keyshortcuts="U Control+Z Meta+Z">Undo</button>
+      <button type="button" id="new" aria-keyshortcuts="N">New deal</button>
+      <button type="button" id="help-button" aria-label="How to play">?</button>
+    </nav>
+  </header>
+
+  <main id="board" class="board" aria-label="Klondike board" aria-describedby="board-help"></main>
+  <p id="board-help" hidden>Arrow keys move between piles and cards. Enter picks up a card, Enter again puts it down, or press Enter twice to move it automatically. Escape puts it back. U undoes, N deals again.</p>
+  <p id="live" class="visually-hidden" aria-live="polite"></p>
+
+  <dialog id="confirm-new" aria-labelledby="confirm-new-title" closedby="any">
+    <h2 id="confirm-new-title">Start a new deal?</h2>
+    <p>This game will be lost.</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="keep" autofocus>Keep playing</button>
+      <button value="new">New deal</button>
+    </form>
+  </dialog>
+
+  <dialog id="win" aria-labelledby="win-title" closedby="any">
+    <h2 id="win-title">You won!</h2>
+    <p id="win-text"></p>
+    <form method="dialog" class="dialog-actions">
+      <button value="close">Admire it</button>
+      <button value="new" autofocus>New deal</button>
+    </form>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="help-title" closedby="any">
+    <h2 id="help-title">How to play</h2>
+    <p>Build the four foundations up by suit, ace to king. In the columns, stack cards down in alternating colours; only a king can fill an empty column. Tap the stock to draw.</p>
+    <ul>
+      <li><strong>Tap</strong> a card to send it where it best fits, or <strong>drag</strong> it.</li>
+      <li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move between piles and cards.</li>
+      <li><kbd>Enter</kbd> picks a card up, and puts it down on the pile you choose. <kbd>Enter</kbd> twice moves it automatically. <kbd>Esc</kbd> puts it back.</li>
+      <li><kbd>U</kbd> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes. <kbd>N</kbd> deals again.</li>
+    </ul>
+    <form method="dialog" class="dialog-actions">
+      <button value="close" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="suit-H" viewBox="0 0 100 100"><path d="M50 92C20 70 4 52 4 32 4 16 16 6 29 6c10 0 17 6 21 14C54 12 61 6 71 6c13 0 25 10 25 26 0 20-16 38-46 60Z"/></symbol>
+    <symbol id="suit-D" viewBox="0 0 100 100"><path d="M50 2 90 50 50 98 10 50Z"/></symbol>
+    <symbol id="suit-S" viewBox="0 0 100 100"><path d="M50 4C80 30 96 46 96 62c0 14-10 22-22 22-10 0-17-5-21-12 1 10 5 18 13 24H34c8-6 12-14 13-24-4 7-11 12-21 12C14 84 4 76 4 62 4 46 20 30 50 4Z"/></symbol>
+    <symbol id="suit-C" viewBox="0 0 100 100"><circle cx="50" cy="28" r="21"/><circle cx="27" cy="58" r="21"/><circle cx="73" cy="58" r="21"/><path d="M46 56c0 18-4 30-12 40h32c-8-10-12-22-12-40Z"/></symbol>
+  </svg>
 </body>
 </html>
