@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="text-scale" content="scale">
   <meta name="theme-color" content="#1d5c3f" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f2a1e" media="(prefers-color-scheme: dark)">
   <title>Patience</title>
@@ -22,11 +23,11 @@
     <p class="stat"><span class="label">Moves</span> <span id="moves">0</span></p>
     <p class="stat" id="score-stat" hidden><span class="label">Score</span> <span id="score">0</span></p>
     <p class="stat" id="time-stat" hidden><span class="label">Time</span> <time id="time">0:00</time></p>
-    <nav class="actions" aria-label="Game">
+    <div class="actions">
       <button type="button" id="undo" aria-keyshortcuts="U Control+Z Meta+Z">Undo</button>
       <button type="button" id="new" aria-keyshortcuts="N">New deal</button>
       <button type="button" id="menu-button" popovertarget="menu" aria-label="Menu">☰</button>
-    </nav>
+    </div>
     <ul id="menu" class="menu" popover>
       <li><button type="button" id="menu-stats">Statistics</button></li>
       <li><button type="button" id="menu-settings">Settings</button></li>
@@ -35,7 +36,7 @@
   </header>
 
   <main id="board" class="board" aria-label="Klondike board" aria-describedby="board-help"></main>
-  <p id="board-help" hidden>Arrow keys move between piles and cards. Enter picks up a card, Enter again puts it down, or press Enter twice to move it automatically. Escape puts it back. U undoes, N deals again.</p>
+  <p id="board-help" hidden>Arrow keys move between piles and cards. Enter or Space picks up a card, Enter or Space on another pile puts it down, or press it twice to move the card automatically. Escape puts it back. U undoes, N deals again.</p>
   <p id="live" class="visually-hidden" aria-live="polite"></p>
 
   <dialog id="confirm-new" aria-labelledby="confirm-new-title" closedby="any">
