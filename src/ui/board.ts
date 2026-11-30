@@ -75,6 +75,7 @@ export class Board {
     this.#root = root;
     this.#cb = callbacks;
     this.#geo = geometry(root.clientWidth, root.clientHeight, this.#variant, this.#leftHanded);
+    root.dataset["variant"] = this.#variant.id;
     this.#makeSlots();
     new ResizeObserver(() => this.#relayout()).observe(root);
     root.addEventListener("pointerdown", (e) => this.#onPointerDown(e));
@@ -117,6 +118,7 @@ export class Board {
   /** A different game: new piles, new cards, new grid. */
   #setVariant(variant: Variant): void {
     this.#variant = variant;
+    this.#root.dataset["variant"] = variant.id;
     for (const el of [...this.#cards.values(), ...this.#slots.values()]) el.remove();
     this.#cards.clear();
     this.#slots.clear();

@@ -61,7 +61,8 @@
     <h2 id="help-title">How to play</h2>
     <p><strong>Klondike:</strong> build the four foundations up by suit, ace to king. In the columns, stack cards down in alternating colours; only a king can fill an empty column. Tap the stock to draw.</p>
     <p><strong>FreeCell:</strong> every card is dealt face up into eight columns. Build down in alternating colours; each of the four free cells holds one card, and any card can fill an empty column. How many cards you can move together depends on how many free cells and empty columns you have.</p>
-    <p>Score (if shown): +10 for each card onto a foundation, +5 for moving a card from the waste to a column, +5 for turning a card face up, −15 for taking a card back off a foundation, and −100 (draw one) or −20 (draw three) for turning the waste over.</p>
+    <p><strong>Spider:</strong> two decks in ten columns. Any card can go on a card one higher, but only runs of one suit move together. A complete run from king down to ace goes to the foundations by itself. Tap the stock to deal one card onto every column; every column needs a card first. Choose one, two or four suits in Settings.</p>
+    <p>Score (if shown): in Klondike, +10 for each card onto a foundation, +5 for moving a card from the waste to a column, +5 for turning a card face up, −15 for taking a card back off a foundation, and −100 (draw one) or −20 (draw three) for turning the waste over. In FreeCell, +10 onto a foundation and −15 off one. In Spider, +5 for turning a card up and +100 for each finished run.</p>
     <ul>
       <li><strong>Tap</strong> a card to send it where it best fits, or <strong>drag</strong> it.</li>
       <li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move between piles and cards.</li>
@@ -92,12 +93,19 @@
         <legend>Game</legend>
         <label><input type="radio" name="game" value="klondike"> Klondike</label>
         <label><input type="radio" name="game" value="freecell"> FreeCell</label>
+        <label><input type="radio" name="game" value="spider"> Spider</label>
         <p class="note">A game in progress keeps going; the new choice starts with your next deal.</p>
       </fieldset>
       <fieldset data-for-game="klondike">
         <legend>Draw</legend>
         <label><input type="radio" name="draw" value="1"> One card</label>
         <label><input type="radio" name="draw" value="3"> Three cards</label>
+      </fieldset>
+      <fieldset data-for-game="spider">
+        <legend>Suits</legend>
+        <label><input type="radio" name="suits" value="1"> One (easiest)</label>
+        <label><input type="radio" name="suits" value="2"> Two</label>
+        <label><input type="radio" name="suits" value="4"> Four (hardest)</label>
       </fieldset>
       <fieldset>
         <legend>Theme</legend>
