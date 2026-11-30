@@ -1,13 +1,14 @@
 /** Every game Patience can play, by id. */
 import { freecell } from "./freecell.js";
 import { klondike } from "./klondike.js";
+import { spider } from "./spider.js";
 import type { TableState, VariantId } from "./table.js";
 import type { Variant } from "./variant.js";
 
 export const VARIANTS: Readonly<Record<VariantId, Variant | undefined>> = {
   klondike,
   freecell,
-  spider: undefined,
+  spider,
 };
 
 export const VARIANT_IDS = Object.keys(VARIANTS) as VariantId[];

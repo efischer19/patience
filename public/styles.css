@@ -120,6 +120,8 @@ button {
   color: var(--slot);
 }
 .slot-foundation::after, .slot-stock.empty::after { opacity: 0.6; }
+/* Spider's foundations take whole king-to-ace runs: no "A" placeholder. */
+.board[data-variant="spider"] .slot-foundation::after { content: none; }
 .slot-foundation::after {
   content: "A";
   position: absolute;
