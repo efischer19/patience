@@ -12,6 +12,7 @@ import {
   isSavedGame,
   isSettings,
   isStats,
+  upgradeStats,
   withSettingDefaults,
 } from "../core/records.js";
 
@@ -42,7 +43,7 @@ function write(key: string, value: unknown): void {
 
 export const loadGame = (): SavedGame | null => read(KEYS.game, isSavedGame);
 export const saveGame = (saved: SavedGame): void => write(KEYS.game, saved);
-export const loadStats = (): Stats => read(KEYS.stats, isStats) ?? EMPTY_STATS;
+export const loadStats = (): Stats => read(KEYS.stats, isStats, upgradeStats) ?? EMPTY_STATS;
 export const saveStats = (stats: Stats): void => write(KEYS.stats, stats);
 export const loadSettings = (): Settings => read(KEYS.settings, isSettings, withSettingDefaults) ?? DEFAULT_SETTINGS;
 export const saveSettings = (settings: Settings): void => write(KEYS.settings, settings);

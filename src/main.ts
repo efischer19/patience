@@ -1,9 +1,9 @@
 /** App glue: the saved game, the toolbar, the dialogs, stats, settings, and auto-complete. */
 import { cardName } from "./core/cards.js";
 import { type Game, canUndo, newGame, play, undo } from "./core/history.js";
-import { type Move, pile } from "./core/table.js";
-import { variantOf } from "./core/variants.js";
-import { type SavedGame, type Settings, recordAbandoned, recordPlayed, recordWin } from "./core/records.js";
+import { type Move, type VariantId, pile } from "./core/table.js";
+import { VARIANTS, variantOf } from "./core/variants.js";
+import { MODE_NAMES, type SavedGame, type Settings, modeOf, recordAbandoned, recordPlayed, recordWin } from "./core/records.js";
 import { randomSeed } from "./core/rng.js";
 import { Board, pileName } from "./ui/board.js";
 import { applyTheme, bindSettings, formatDuration, renderStats } from "./ui/panels.js";
@@ -39,8 +39,15 @@ let finishing = false;
 /** When the clock last started running (performance.now()), or null while stopped. */
 let runningSince: number | null = null;
 
-function fresh(seed: number): SavedGame {
-  return { version: 1, game: newGame("klondike", seed, { drawCount: settings.drawCount }), elapsedMs: 0, counted: false, won: false };
+function fresh(seed: number, game: VariantId = settings.game): SavedGame {
+  const options = { drawCount: settings.drawCount, suits: settings.spiderSuits };
+  return { version: 1, game: newGame(game, seed, options), elapsedMs: 0, counted: false, won: false };
+}
+
+/** `?game=freecell` picks the game for a linked deal, if it's one we have. */
+function gameFromUrl(params: URLSearchParams): VariantId | null {
+  const game = params.get("game");
+  return game !== null && Object.hasOwn(VARIANTS, game) && VARIANTS[game as VariantId] ? (game as VariantId) : null;
 }
 
 /** Resume the saved game, unless the URL asks for a particular deal or a new one. */
@@ -50,14 +57,18 @@ function startingGame(): SavedGame {
   const raw = params.get("deal");
   const wanted = raw === null ? NaN : Number(raw);
   const deal = Number.isInteger(wanted) && wanted >= 0 && wanted <= 0xffffffff ? wanted : null;
-  const wantsNew = params.has("new") || (deal !== null && previous?.game.state.seed !== deal);
+  const game = gameFromUrl(params);
+  const wantsNew =
+    params.has("new") ||
+    (deal !== null && previous?.game.state.seed !== deal) ||
+    (game !== null && previous?.game.state.variant !== game);
   if (previous && !wantsNew && !previous.won) return previous;
   if (previous?.counted && !previous.won) {
-    stats = recordAbandoned(stats, previous.game.state.drawCount);
+    stats = recordAbandoned(stats, modeOf(previous.game.state));
     saveStats(stats);
   }
   if (params.has("new")) history.replaceState(null, "", location.pathname);
-  return fresh(deal ?? randomSeed());
+  return fresh(deal ?? randomSeed(), game ?? settings.game);
 }
 
 // ---- the clock: only active play counts ----
@@ -122,7 +133,7 @@ function commit(move: Move): string | null {
   if (!result.ok) return capitalise(result.error) + ".";
   syncClock();
   if (!saved.counted) {
-    stats = recordPlayed(stats, saved.game.state.drawCount);
+    stats = recordPlayed(stats, modeOf(saved.game.state));
     saveStats(stats);
   }
   saved = { ...saved, game: result.game, counted: true };
@@ -152,7 +163,7 @@ function update(): void {
   board.render(state);
   movesEl.textContent = String(state.moves);
   scoreEl.textContent = String(state.score);
-  dealEl.textContent = `#${state.seed}${state.drawCount === 3 ? " · draw 3" : ""}`;
+  dealEl.textContent = `#${state.seed} · ${MODE_NAMES[modeOf(state)]}`;
   undoButton.disabled = !canUndo(saved.game) || finishing;
   persist();
   showTime();
@@ -164,12 +175,12 @@ function afterMove(): void {
     if (!saved.won) {
       syncClock();
       saved = { ...saved, won: true };
-      stats = recordWin(stats, state.drawCount, state.moves, saved.elapsedMs);
+      stats = recordWin(stats, modeOf(state), state.moves, saved.elapsedMs);
       saveStats(stats);
       persist();
     }
     const score = settings.showScore ? `, scoring ${state.score}` : "";
-    winText.textContent = `Deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}${score}.`;
+    winText.textContent = `${MODE_NAMES[modeOf(state)]} deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}${score}.`;
     winDialog.showModal();
   } else if (variantOf(state).canAutoComplete(state)) {
     void finish();
@@ -193,7 +204,7 @@ async function finish(): Promise<void> {
 function startNew(): void {
   syncClock();
   if (saved.counted && !saved.won) {
-    stats = recordAbandoned(stats, saved.game.state.drawCount);
+    stats = recordAbandoned(stats, modeOf(saved.game.state));
     saveStats(stats);
   }
   saved = fresh(randomSeed());
@@ -202,7 +213,7 @@ function startNew(): void {
   // A waiting update loads now, between games: the page reloads into the new deal.
   if (updates.waiting()) return updates.apply();
   update();
-  announce(`New deal, number ${saved.game.state.seed}.`);
+  announce(`New deal: ${MODE_NAMES[modeOf(saved.game.state)]}, number ${saved.game.state.seed}.`);
 }
 
 function requestNew(): void {
@@ -234,7 +245,7 @@ const openFromMenu = (dialog: HTMLDialogElement, before?: () => void) => () => {
 undoButton.addEventListener("click", doUndo);
 newButton.addEventListener("click", requestNew);
 $<HTMLButtonElement>("#menu-help").addEventListener("click", openFromMenu(helpDialog));
-$<HTMLButtonElement>("#menu-stats").addEventListener("click", openFromMenu(statsDialog, () => renderStats(statsDialog, stats)));
+$<HTMLButtonElement>("#menu-stats").addEventListener("click", openFromMenu(statsDialog, () => renderStats(statsDialog, stats, modeOf(saved.game.state))));
 $<HTMLButtonElement>("#menu-settings").addEventListener("click", openFromMenu(settingsDialog));
 if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   // Popover is Baseline newly available: without it, toggle the menu by hand.
@@ -250,16 +261,18 @@ winDialog.addEventListener("close", () => {
 });
 
 bindSettings(settingsDialog, settings, (next) => {
-  const drawChanged = next.drawCount !== settings.drawCount;
+  const nextMode = modeOf({ variant: next.game, drawCount: next.drawCount, suits: next.spiderSuits });
+  const modeChanged = nextMode !== modeOf({ variant: settings.game, drawCount: settings.drawCount, suits: settings.spiderSuits });
   settings = next;
   saveSettings(settings);
   applyTheme(settings.theme);
   board.setLeftHanded(settings.leftHanded);
   showExtras();
   showTime();
-  if (drawChanged) {
-    announce(`Draw ${settings.drawCount === 3 ? "three" : "one"} starts with your next deal.`);
-  }
+  if (!modeChanged || nextMode === modeOf(saved.game.state)) return;
+  // An untouched deal is simply replaced; a game in progress keeps going.
+  if (!saved.counted) startNew();
+  else announce(`${MODE_NAMES[nextMode]} starts with your next deal.`);
 });
 
 document.addEventListener("keydown", (e) => {

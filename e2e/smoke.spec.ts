@@ -77,9 +77,9 @@ test("auto-complete finishes a nearly won game and the win is counted", async ({
   await card(page, "C13").click();
   const win = page.locator("#win");
   await expect(win).toBeVisible();
-  await expect(page.locator("#win-text")).toContainText("Deal #99, in 204 moves");
+  await expect(page.locator("#win-text")).toContainText("Klondike, draw one deal #99, in 204 moves");
   const stats = await page.evaluate(() => JSON.parse(localStorage.getItem("patience:stats") ?? "null"));
-  expect(stats.draw1.won).toBe(1);
+  expect(stats.modes["klondike-1"].won).toBe(1);
 
   await win.getByRole("button", { name: "New deal" }).click();
   await expect(win).toBeHidden();
