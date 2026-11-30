@@ -14,7 +14,7 @@ import {
   isRun,
   pile,
 } from "../core/klondike.js";
-import { type Geometry, type Placed, dropTarget, geometry, placeCards, slotPosition } from "./layout.js";
+import { type Geometry, type Placed, dropTarget, geometry, pileColumn, placeCards, slotPosition } from "./layout.js";
 
 export interface BoardCallbacks {
   /** Try a move; returns an error message if it isn't allowed. */
@@ -83,11 +83,12 @@ export class Board {
   #cursor: Cursor = { pile: { kind: "stock" }, index: 0 };
   #held: Held | null = null;
   #drag: Drag | null = null;
+  #leftHanded = false;
 
   constructor(root: HTMLElement, callbacks: BoardCallbacks) {
     this.#root = root;
     this.#cb = callbacks;
-    this.#geo = geometry(root.clientWidth, root.clientHeight);
+    this.#geo = geometry(root.clientWidth, root.clientHeight, this.#leftHanded);
     for (const p of [...TOP_ROW, ...TABLEAU]) this.#slots.set(pileKey(p), this.#makeSlot(p));
     new ResizeObserver(() => this.#relayout()).observe(root);
     root.addEventListener("pointerdown", (e) => this.#onPointerDown(e));
@@ -108,13 +109,20 @@ export class Board {
     if (hadFocus) this.#focusCursor();
   }
 
+  /** Mirror the top row (stock and waste on the right). */
+  setLeftHanded(leftHanded: boolean): void {
+    if (leftHanded === this.#leftHanded) return;
+    this.#leftHanded = leftHanded;
+    this.#relayout();
+  }
+
   /** Put keyboard focus on the board. */
   focus(): void {
     this.#focusCursor();
   }
 
   #relayout(): void {
-    this.#geo = geometry(this.#root.clientWidth, this.#root.clientHeight);
+    this.#geo = geometry(this.#root.clientWidth, this.#root.clientHeight, this.#leftHanded);
     this.#draw();
   }
 
@@ -248,9 +256,16 @@ export class Board {
     if (!state || e.altKey || e.ctrlKey || e.metaKey) return;
     const { pile: p, index } = this.#cursor;
     const inTop = p.kind !== "tableau";
-    const row = inTop ? TOP_ROW : TABLEAU;
+    const geo = this.#geo;
+    // Arrow keys follow what's on screen, which a left-handed layout mirrors.
+    const topRow = TOP_ROW.toSorted((a, b) => pileColumn(geo, a) - pileColumn(geo, b));
+    const row = inTop ? topRow : TABLEAU;
     const at = row.findIndex((q) => samePile(q, p));
-    const column = p.kind === "tableau" ? p.index : p.kind === "stock" ? 0 : p.kind === "waste" ? 1 : p.index + 3;
+    const column = pileColumn(geo, p);
+    const nearestTop = () =>
+      topRow.reduce((best, q) =>
+        Math.abs(pileColumn(geo, q) - column) < Math.abs(pileColumn(geo, best) - column) ? q : best,
+      );
 
     switch (e.key) {
       case "ArrowLeft":
@@ -263,7 +278,7 @@ export class Board {
       case "ArrowUp": {
         const firstUp = pile(state, p).findIndex((c) => c.faceUp);
         if (p.kind === "tableau" && !this.#held && index > firstUp && firstUp >= 0) this.#moveCursor(p, index - 1);
-        else if (p.kind === "tableau") this.#moveCursor(column <= 1 ? (TOP_ROW[column] as PileRef) : (TOP_ROW[Math.max(2, column - 1)] as PileRef));
+        else if (p.kind === "tableau") this.#moveCursor(nearestTop());
         break;
       }
       case "ArrowDown": {

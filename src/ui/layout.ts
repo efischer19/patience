@@ -4,6 +4,7 @@
  *
  * Layout (7 columns):  stock  waste  ·  F1  F2  F3  F4
  *                      T1     T2     T3 T4  T5  T6  T7
+ * Left-handed mirrors the top row: F1 F2 F3 F4 · waste stock.
  */
 import { type Card, cardId } from "../core/cards.js";
 import { type KlondikeState, type PileRef, FOUNDATION_COUNT, TABLEAU_COUNT } from "../core/klondike.js";
@@ -18,6 +19,7 @@ export interface Geometry {
   readonly left: number;
   readonly topY: number;
   readonly tableauY: number;
+  readonly leftHanded: boolean;
 }
 
 export interface Placed {
@@ -39,7 +41,7 @@ const FAN_UP = 0.27;
 /** Draw-three waste fan, as a fraction of card width. */
 const FAN_WASTE = 0.22;
 
-export function geometry(width: number, height: number): Geometry {
+export function geometry(width: number, height: number, leftHanded = false): Geometry {
   const gap = width < 520 ? 4 : 12;
   const byWidth = (width - gap * (TABLEAU_COUNT + 1)) / TABLEAU_COUNT;
   // Room for the top row plus a tableau column of about 3 card heights.
@@ -56,6 +58,7 @@ export function geometry(width: number, height: number): Geometry {
     left: Math.max(gap, Math.floor((width - rowWidth) / 2)),
     topY: gap,
     tableauY: gap * 2 + cardH + Math.round(cardH * 0.12),
+    leftHanded,
   };
 }
 
@@ -64,14 +67,14 @@ export function columnX(geo: Geometry, column: number): number {
 }
 
 /** The column each pile's slot sits in. */
-export function pileColumn(pile: PileRef): number {
+export function pileColumn(geo: Pick<Geometry, "leftHanded">, pile: PileRef): number {
   switch (pile.kind) {
     case "stock":
-      return 0;
+      return geo.leftHanded ? 6 : 0;
     case "waste":
-      return 1;
+      return geo.leftHanded ? 5 : 1;
     case "foundation":
-      return 3 + pile.index;
+      return geo.leftHanded ? pile.index : 3 + pile.index;
     case "tableau":
       return pile.index;
   }
@@ -79,7 +82,7 @@ export function pileColumn(pile: PileRef): number {
 
 /** Top-left of a pile's slot (its bottom card). */
 export function slotPosition(geo: Geometry, pile: PileRef): { x: number; y: number } {
-  return { x: columnX(geo, pileColumn(pile)), y: pile.kind === "tableau" ? geo.tableauY : geo.topY };
+  return { x: columnX(geo, pileColumn(geo, pile)), y: pile.kind === "tableau" ? geo.tableauY : geo.topY };
 }
 
 /** Vertical offset of each card in a tableau column, squeezed to fit the board. */
@@ -106,7 +109,12 @@ export function placeCards(state: KlondikeState, geo: Geometry): Placed[] {
 
   put(state.stock, { kind: "stock" }, () => ({ dx: 0, dy: 0 }));
   const fanFrom = state.drawCount === 3 ? Math.max(0, state.waste.length - 3) : state.waste.length;
-  put(state.waste, { kind: "waste" }, (i) => ({ dx: i >= fanFrom ? Math.round((i - fanFrom) * geo.cardW * FAN_WASTE) : 0, dy: 0 }));
+  // The draw-three fan opens towards the empty column next to the waste.
+  const fanDirection = geo.leftHanded ? -1 : 1;
+  put(state.waste, { kind: "waste" }, (i) => ({
+    dx: i >= fanFrom ? fanDirection * Math.round((i - fanFrom) * geo.cardW * FAN_WASTE) : 0,
+    dy: 0,
+  }));
   for (let index = 0; index < FOUNDATION_COUNT; index++) {
     put(state.foundations[index] ?? [], { kind: "foundation", index }, () => ({ dx: 0, dy: 0 }));
   }
@@ -123,6 +131,7 @@ export function dropTarget(geo: Geometry, x: number, y: number): PileRef | null 
   const column = Math.floor((x - geo.left + geo.gap / 2) / (geo.cardW + geo.gap));
   if (column < 0 || column >= TABLEAU_COUNT) return null;
   if (y >= geo.tableauY - geo.gap) return { kind: "tableau", index: column };
-  if (column >= 3) return { kind: "foundation", index: column - 3 };
+  const foundation = geo.leftHanded ? column : column - 3;
+  if (foundation >= 0 && foundation < FOUNDATION_COUNT) return { kind: "foundation", index: foundation };
   return null;
 }
