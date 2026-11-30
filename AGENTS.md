@@ -34,8 +34,8 @@ The maintainer's machines add rules of their own in a file above this repository
 ## This repo
 
 - Patience is an offline-first solitaire PWA (Klondike first). It is a static site: `npm run build` writes `dist/`, which is served from S3 behind CloudFront.
-- Commands from the repo root: `npm ci`, `npm run build`, `npm run typecheck`, `npm test` (`node --test` on the compiled `dist-test/`), `npm run serve` for a local server.
-- **No runtime dependencies, and no bundler or UI framework** ([ADR-002](meta/adr/ADR-002-vanilla-platform-stack.md)). The only dev dependencies are `typescript` and `@types/node` (for the tests), plus Playwright once E2E is added. This overrides the fragment's Vitest and Zod lines: tests use `node:test`, and data loaded from storage is checked by the hand-written guards in `src/core/`.
+- Commands from the repo root: `npm ci`, `npm run build`, `npm run typecheck`, `npm test` (`node --test` on the compiled `dist-test/`), `npm run e2e` (Playwright, desktop and phone; locally it drives the installed Chrome), `npm run serve` for a local server.
+- **No runtime dependencies, and no bundler or UI framework** ([ADR-002](meta/adr/ADR-002-vanilla-platform-stack.md)). The only dev dependencies are `typescript`, `@types/node` (for the tests) and `@playwright/test`. This overrides the fragment's Vitest and Zod lines: tests use `node:test`, and data loaded from storage is checked by the hand-written guards in `src/core/`.
 - `src/core/` is pure game logic with no DOM or browser globals, so it runs under `node --test`. `src/ui/` holds everything that touches the DOM.
 - **Web platform first.** Before writing HTML, CSS or client-side JS for a UI pattern, look it up in Modern Web Guidance (`npx -y modern-web-guidance@latest search "<2-5 word query>"`, then `retrieve "<id>"`) and follow it over older habits.
 - **Browser support:** Baseline widely available features may be used freely. Newly available features only behind feature detection, with a fallback of 20 lines or fewer and no polyfills.
