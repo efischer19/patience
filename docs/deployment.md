@@ -1,6 +1,6 @@
 # Deploying patience
 
-*Written 2026-11-29 for [ADR-001](../meta/adr/ADR-001-static-pwa-on-s3.md). Nothing here has been run yet. Tick each step off as it's done.*
+*Written 2026-11-29 for [ADR-001](../meta/adr/ADR-001-static-pwa-on-s3.md); DNS steps revised the same day for Cloudflare. Nothing here has been run yet. Tick each step off as it's done.*
 
 The site is static: `npm run build` writes `dist/`. [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) uploads it to a **private** S3 bucket and invalidates a **CloudFront** distribution, which serves it at **`patience.eric-fischer.codes`**. GitHub signs in to AWS with **OIDC**, so there are no AWS keys in GitHub. Until the repo variables in step 6 exist, the deploy job is skipped and doesn't fail.
 
@@ -15,7 +15,8 @@ Names below are suggestions. Wherever you see `ACCOUNT_ID`, `DISTRIBUTION_ID` or
 ## 2. Certificate (must be in us-east-1)
 
 - Console → Certificate Manager, region **N. Virginia (us-east-1)** → **Request** a public certificate for `patience.eric-fischer.codes`, with DNS validation.
-- Add the CNAME it gives you to the `eric-fischer.codes` DNS zone (in Route 53 there's a "Create records in Route 53" button). Wait until it says **Issued**.
+- ACM shows a validation **CNAME** (name `_….patience.eric-fischer.codes`, target `_….acm-validations.aws.`). Add it in **Cloudflare** → `eric-fischer.codes` → DNS → Records as a CNAME with **Proxy status: DNS only** (grey cloud). Paste the name without the trailing `.eric-fischer.codes` if Cloudflare adds the zone itself. Wait until ACM says **Issued** (usually a few minutes).
+- Leave that record in place for good: ACM uses it to renew the certificate every year.
 
 ## 3. CloudFront distribution
 
@@ -30,11 +31,15 @@ Names below are suggestions. Wherever you see `ACCOUNT_ID`, `DISTRIBUTION_ID` or
 - Note the **distribution ID** (`E…`) and its domain (`d….cloudfront.net`).
 - No custom error pages are needed: the app is a single page, and deals are chosen with `?deal=N`, not with paths.
 
-## 4. DNS
+## 4. DNS (Cloudflare)
 
-- In the `eric-fischer.codes` zone, point `patience` at the distribution.
-  - **Route 53:** an **A** record and an **AAAA** record, both *Alias* → CloudFront → the distribution.
-  - **Any other DNS host:** a **CNAME** `patience` → `d….cloudfront.net`.
+*The `eric-fischer.codes` zone is on Cloudflare (noted 2026-11-29).*
+
+- Cloudflare → `eric-fischer.codes` → DNS → Records → **Add record**: type **CNAME**, name `patience`, target `d….cloudfront.net` (the distribution's domain from step 3), **Proxy status: DNS only** (grey cloud), TTL Auto.
+- **Why DNS only, not proxied (orange cloud):** CloudFront is already the CDN and already holds the certificate. Proxying would put a second cache in front of it. The deploy's `no-cache` headers and CloudFront invalidations wouldn't reach Cloudflare's cache, and TLS would depend on Cloudflare's SSL mode. Grey cloud keeps Cloudflare as plain DNS.
+- If the zone has a proxied wildcard (`*`) record, the specific `patience` record overrides it.
+- Cloudflare's zone settings (SSL/TLS mode, Always Use HTTPS, caching rules) only apply to proxied records, so none of them affect this one.
+- Check: `dig +short patience.eric-fischer.codes` shows `d….cloudfront.net.` followed by CloudFront addresses, not Cloudflare ones.
 
 ## 5. Deploy role (GitHub OIDC)
 
