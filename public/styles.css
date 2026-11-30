@@ -232,7 +232,24 @@ dialog::backdrop {
 }
 .dialog-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }
 .dialog-actions button { background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1)); }
-.dialog-actions button[value="new"] { background: var(--accent); color: light-dark(#fff, #10231a); }
+.dialog-actions button.primary { background: var(--accent); color: light-dark(#fff, #10231a); }
+
+/* ---- play a deal by number ---- */
+.deal-form label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+.deal-form input {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 2px solid light-dark(rgb(0 0 0 / 0.45), rgb(255 255 255 / 0.45));
+  background: transparent;
+  color: inherit;
+}
+.deal-form input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.deal-form input:user-invalid { border-color: light-dark(#b3261e, #f2b8b5); }
+.menu-separator { height: 1px; margin: 0.25rem 0.5rem; background: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.15)); }
 dialog :where(button):focus-visible { outline-color: var(--accent); }
 kbd {
   font: inherit;
