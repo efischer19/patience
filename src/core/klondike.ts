@@ -1,28 +1,27 @@
 /**
- * Klondike rules as pure functions over an immutable, JSON-serialisable
- * state (ADR-003). No DOM, no browser globals.
+ * Klondike: seven columns built down in alternating colours, a stock turned
+ * one or three at a time, and four foundations built up by suit.
  */
-import { type Card, type Rank, isRed, newDeck } from "./cards.js";
+import { type Card, isRed, newDeck } from "./cards.js";
 import { mulberry32, shuffled } from "./rng.js";
-
-export type DrawCount = 1 | 3;
-
-export interface KlondikeState {
-  readonly variant: "klondike";
-  readonly seed: number;
-  readonly drawCount: DrawCount;
-  /** Face down; the last element is the top card. */
-  readonly stock: readonly Card[];
-  /** Face up; the last element is the top (playable) card. */
-  readonly waste: readonly Card[];
-  readonly foundations: readonly (readonly Card[])[];
-  readonly tableau: readonly (readonly Card[])[];
-  readonly moves: number;
-  /** How many times the waste has been turned back into the stock. */
-  readonly recycles: number;
-  /** Points under SCORING. Never below zero. Shown only if the player turns scoring on. */
-  readonly score: number;
-}
+import {
+  type DealOptions,
+  type Move,
+  type MoveResult,
+  type PileRef,
+  type TableState,
+  emptyTable,
+  fail,
+  fitsFoundation,
+  mutableCopy,
+  pile,
+  refs,
+  samePile,
+  transfer,
+  turnUpTop,
+  validRef,
+} from "./table.js";
+import { type Variant, autoCompleteToFoundations, firstLegal } from "./variant.js";
 
 /**
  * Points per event. Our own table, in the spirit of the usual solitaire
@@ -38,76 +37,7 @@ export const SCORING = {
   recycleDrawThree: -20,
 } as const;
 
-export type PileRef =
-  | { readonly kind: "stock" }
-  | { readonly kind: "waste" }
-  | { readonly kind: "foundation"; readonly index: number }
-  | { readonly kind: "tableau"; readonly index: number };
-
-export type Move =
-  /** Turn cards from the stock to the waste, or recycle the waste when the stock is empty. */
-  | { readonly type: "draw" }
-  /** Move the top `count` cards of `from` onto `to`. Only a tableau source may move more than one. */
-  | { readonly type: "move"; readonly from: PileRef; readonly to: PileRef; readonly count: number };
-
-export type MoveResult =
-  | { readonly ok: true; readonly state: KlondikeState }
-  | { readonly ok: false; readonly error: string };
-
-export const FOUNDATION_COUNT = 4;
-export const TABLEAU_COUNT = 7;
-
-/** Deal a new game. The same seed always gives the same deal. */
-export function deal(seed: number, options: { drawCount?: DrawCount } = {}): KlondikeState {
-  const deck = shuffled(newDeck(), mulberry32(seed));
-  const tableau: Card[][] = Array.from({ length: TABLEAU_COUNT }, () => []);
-  // Deal row by row, as you would at a table: one card to each column still being dealt.
-  for (let row = 0; row < TABLEAU_COUNT; row++) {
-    for (let col = row; col < TABLEAU_COUNT; col++) {
-      const card = deck.pop();
-      if (!card) throw new Error("deck ran out while dealing");
-      tableau[col]?.push({ ...card, faceUp: row === col });
-    }
-  }
-  return {
-    variant: "klondike",
-    seed: seed >>> 0,
-    drawCount: options.drawCount ?? 1,
-    stock: deck,
-    waste: [],
-    foundations: Array.from({ length: FOUNDATION_COUNT }, () => []),
-    tableau,
-    moves: 0,
-    recycles: 0,
-    score: 0,
-  };
-}
-
-export function pile(state: KlondikeState, ref: PileRef): readonly Card[] {
-  switch (ref.kind) {
-    case "stock":
-      return state.stock;
-    case "waste":
-      return state.waste;
-    case "foundation":
-      return state.foundations[ref.index] ?? [];
-    case "tableau":
-      return state.tableau[ref.index] ?? [];
-  }
-}
-
-function validRef(ref: PileRef): boolean {
-  if (ref.kind === "foundation") return Number.isInteger(ref.index) && ref.index >= 0 && ref.index < FOUNDATION_COUNT;
-  if (ref.kind === "tableau") return Number.isInteger(ref.index) && ref.index >= 0 && ref.index < TABLEAU_COUNT;
-  return true;
-}
-
-/** Can `card` go on top of foundation pile `onto`? */
-export function fitsFoundation(card: Card, onto: readonly Card[]): boolean {
-  const top = onto.at(-1);
-  if (!top) return card.rank === 1;
-  return top.suit === card.suit && card.rank === top.rank + 1;
-}
+const PILES = { cells: 0, foundations: 4, tableau: 7 } as const;
 
 /** Can `card` (the bottom of a moving run) go on top of tableau pile `onto`? */
 export function fitsTableau(card: Card, onto: readonly Card[]): boolean {
@@ -125,29 +55,31 @@ export function isRun(cards: readonly Card[]): boolean {
   });
 }
 
-function mutableCopy(state: KlondikeState) {
-  return {
-    ...state,
-    stock: state.stock.slice(),
-    waste: state.waste.slice(),
-    foundations: state.foundations.map((p) => p.slice()),
-    tableau: state.tableau.map((p) => p.slice()),
-  };
-}
-
-function fail(error: string): MoveResult {
-  return { ok: false, error };
+/** Deal a new game. The same seed always gives the same deal. */
+export function deal(seed: number, options: DealOptions = {}): TableState {
+  const deck = shuffled(newDeck(), mulberry32(seed));
+  const table = emptyTable("klondike", seed, PILES, { drawCount: options.drawCount ?? 1 });
+  // Deal row by row, as you would at a table: one card to each column still being dealt.
+  for (let row = 0; row < PILES.tableau; row++) {
+    for (let col = row; col < PILES.tableau; col++) {
+      const card = deck.pop();
+      if (!card) throw new Error("deck ran out while dealing");
+      table.tableau[col]?.push({ ...card, faceUp: row === col });
+    }
+  }
+  table.stock = deck;
+  return table;
 }
 
 /** Apply a move, returning a new state, or an error saying why it isn't allowed. */
-export function applyMove(state: KlondikeState, move: Move): MoveResult {
+export function applyMove(state: TableState, move: Move): MoveResult {
   if (move.type === "draw") return draw(state);
 
   const { from, to, count } = move;
-  if (!validRef(from) || !validRef(to)) return fail("no such pile");
+  if (!validRef(state, from) || !validRef(state, to) || from.kind === "cell" || to.kind === "cell") return fail("no such pile");
   if (from.kind === "stock" || to.kind === "stock" || to.kind === "waste") return fail("cards can't be moved there");
   if (from.kind === "foundation" && to.kind === "foundation") return fail("cards don't move between foundations");
-  if (from.kind === to.kind && from.index === to.index) return fail("a card can't move onto its own pile");
+  if (samePile(from, to)) return fail("a card can't move onto its own pile");
   if (!Number.isInteger(count) || count < 1) return fail("nothing to move");
   if (from.kind !== "tableau" && count !== 1) return fail("only one card can move from there");
 
@@ -166,39 +98,18 @@ export function applyMove(state: KlondikeState, move: Move): MoveResult {
   }
 
   const next = mutableCopy(state);
-  const src = refArray(next, from);
-  src.splice(src.length - count, count);
-  refArray(next, to).push(...moving);
+  transfer(next, from, to, count);
   let points = 0;
   if (to.kind === "foundation") points += SCORING.toFoundation;
   else if (from.kind === "waste") points += SCORING.wasteToTableau;
   else if (from.kind === "foundation") points += SCORING.foundationToTableau;
-  if (from.kind === "tableau") {
-    const top = src.at(-1);
-    if (top && !top.faceUp) {
-      src[src.length - 1] = { ...top, faceUp: true };
-      points += SCORING.turnUp;
-    }
-  }
+  if (from.kind === "tableau" && turnUpTop(next.tableau[from.index] as Card[])) points += SCORING.turnUp;
   next.moves += 1;
   next.score = Math.max(0, next.score + points);
   return { ok: true, state: next };
 }
 
-function refArray(next: ReturnType<typeof mutableCopy>, ref: PileRef): Card[] {
-  switch (ref.kind) {
-    case "stock":
-      return next.stock;
-    case "waste":
-      return next.waste;
-    case "foundation":
-      return next.foundations[ref.index] as Card[];
-    case "tableau":
-      return next.tableau[ref.index] as Card[];
-  }
-}
-
-function draw(state: KlondikeState): MoveResult {
+function draw(state: TableState): MoveResult {
   const next = mutableCopy(state);
   if (next.stock.length === 0) {
     if (next.waste.length === 0) return fail("the stock and waste are both empty");
@@ -217,69 +128,25 @@ function draw(state: KlondikeState): MoveResult {
   return { ok: true, state: next };
 }
 
-const sources = (): PileRef[] => [
-  { kind: "waste" },
-  ...Array.from({ length: TABLEAU_COUNT }, (_, index): PileRef => ({ kind: "tableau", index })),
-  ...Array.from({ length: FOUNDATION_COUNT }, (_, index): PileRef => ({ kind: "foundation", index })),
-];
-const targets = (): PileRef[] => [
-  ...Array.from({ length: FOUNDATION_COUNT }, (_, index): PileRef => ({ kind: "foundation", index })),
-  ...Array.from({ length: TABLEAU_COUNT }, (_, index): PileRef => ({ kind: "tableau", index })),
-];
-
-/** Every legal move from this state, drawing included. */
-export function legalMoves(state: KlondikeState): Move[] {
-  const moves: Move[] = [];
-  if (state.stock.length > 0 || state.waste.length > 0) moves.push({ type: "draw" });
-  for (const from of sources()) {
-    const src = pile(state, from);
-    const maxCount = from.kind === "tableau" ? src.length : Math.min(1, src.length);
-    for (let count = 1; count <= maxCount; count++) {
-      if (!isRun(src.slice(src.length - count))) break;
-      for (const to of targets()) {
-        const move: Move = { type: "move", from, to, count };
-        if (applyMove(state, move).ok) moves.push(move);
-      }
-    }
-  }
-  return moves;
+export function movableCount(state: TableState, from: PileRef, index: number): number {
+  if (from.kind === "stock" || from.kind === "cell") return 0;
+  const cards = pile(state, from);
+  if (index < 0 || index >= cards.length) return 0;
+  if (from.kind !== "tableau") return index === cards.length - 1 ? 1 : 0;
+  return isRun(cards.slice(index)) ? cards.length - index : 0;
 }
 
-export function isWon(state: KlondikeState): boolean {
+export function isWon(state: TableState): boolean {
   return state.foundations.every((p) => p.length === 13);
 }
 
 /** Nothing is hidden and nothing is left to draw: the rest plays itself. */
-export function canAutoComplete(state: KlondikeState): boolean {
-  return (
-    !isWon(state) &&
-    state.stock.length === 0 &&
-    state.waste.length === 0 &&
-    state.tableau.every((p) => p.every((c) => c.faceUp))
-  );
+export function canAutoComplete(state: TableState): boolean {
+  return !isWon(state) && state.stock.length === 0 && state.waste.length === 0 && state.tableau.every((p) => p.every((c) => c.faceUp));
 }
 
-/** The moves that finish a game for which `canAutoComplete` is true, lowest cards first. */
-export function autoCompleteMoves(state: KlondikeState): Move[] {
-  const moves: Move[] = [];
-  let current = state;
-  while (!isWon(current)) {
-    let best: { move: Move; rank: Rank } | undefined;
-    for (let index = 0; index < TABLEAU_COUNT; index++) {
-      const card = current.tableau[index]?.at(-1);
-      if (!card || (best && best.rank <= card.rank)) continue;
-      const to = current.foundations.findIndex((f) => fitsFoundation(card, f));
-      if (to >= 0) {
-        best = { move: { type: "move", from: { kind: "tableau", index }, to: { kind: "foundation", index: to }, count: 1 }, rank: card.rank };
-      }
-    }
-    if (!best) break;
-    const result = applyMove(current, best.move);
-    if (!result.ok) break;
-    moves.push(best.move);
-    current = result.state;
-  }
-  return moves;
+export function autoCompleteMoves(state: TableState): Move[] {
+  return autoCompleteToFoundations(klondike, state);
 }
 
 /**
@@ -287,25 +154,34 @@ export function autoCompleteMoves(state: KlondikeState): Move[] {
  * Prefers a foundation, then a tableau column with cards, then an empty column.
  * A king already at the bottom of its column is never moved to another empty column.
  */
-export function bestDestination(state: KlondikeState, from: PileRef, count = 1): Move | null {
+export function bestDestination(state: TableState, from: PileRef, count = 1): Move | null {
   const src = pile(state, from);
   const startsColumn = from.kind === "tableau" && count === src.length;
-  const ordered: PileRef[] = [
-    ...(count === 1 && from.kind !== "foundation"
-      ? Array.from({ length: FOUNDATION_COUNT }, (_, index): PileRef => ({ kind: "foundation", index }))
-      : []),
-    ...Array.from({ length: TABLEAU_COUNT }, (_, index): PileRef => ({ kind: "tableau", index })).filter(
-      (to) => to.kind === "tableau" && (state.tableau[to.index]?.length ?? 0) > 0,
-    ),
-    ...(startsColumn
-      ? []
-      : Array.from({ length: TABLEAU_COUNT }, (_, index): PileRef => ({ kind: "tableau", index })).filter(
-          (to) => to.kind === "tableau" && (state.tableau[to.index]?.length ?? 0) === 0,
-        )),
-  ];
-  for (const to of ordered) {
-    const move: Move = { type: "move", from, to, count };
-    if (applyMove(state, move).ok) return move;
-  }
-  return null;
+  const columns = refs("tableau", PILES.tableau);
+  const hasCards = (to: PileRef) => pile(state, to).length > 0;
+  return firstLegal(klondike, state, from, count, [
+    ...(count === 1 && from.kind !== "foundation" ? refs("foundation", PILES.foundations) : []),
+    ...columns.filter(hasCards),
+    ...(startsColumn ? [] : columns.filter((to) => !hasCards(to))),
+  ]);
 }
+
+export const klondike: Variant = {
+  id: "klondike",
+  name: "Klondike",
+  columns: 7,
+  piles: PILES,
+  topRow: [
+    { pile: { kind: "stock" }, column: 0 },
+    { pile: { kind: "waste" }, column: 1 },
+    ...refs("foundation", 4).map((pile, i) => ({ pile, column: 3 + i })),
+  ],
+  deck: () => newDeck(),
+  deal,
+  applyMove,
+  movableCount,
+  isWon,
+  canAutoComplete,
+  autoCompleteMoves,
+  bestDestination,
+};

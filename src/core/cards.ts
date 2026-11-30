@@ -8,6 +8,8 @@ export interface Card {
   readonly suit: Suit;
   readonly rank: Rank;
   readonly faceUp: boolean;
+  /** Which copy of this card, in games played with more than one deck (Spider). */
+  readonly copy?: number;
 }
 
 export const RANKS: readonly Rank[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
@@ -26,9 +28,9 @@ export function isRed(suit: Suit): boolean {
   return suit === "H" || suit === "D";
 }
 
-/** A stable id per card, e.g. "H12" for the queen of hearts. */
-export function cardId(card: Pick<Card, "suit" | "rank">): string {
-  return `${card.suit}${card.rank}`;
+/** A stable id per card, e.g. "H12" for the queen of hearts, or "H12-3" for its fourth copy. */
+export function cardId(card: Pick<Card, "suit" | "rank" | "copy">): string {
+  return card.copy === undefined ? `${card.suit}${card.rank}` : `${card.suit}${card.rank}-${card.copy}`;
 }
 
 /** "queen of hearts" */

@@ -1,8 +1,9 @@
 # More games: FreeCell, Spider
 
 Opened 2026-11-29. Needs: agent
-Priority: later
+Priority: now
 Blocked by: [persistence-and-stats](../done/persistence-and-stats.md)
+Status: in-progress (2026-11-29, agent/variant-interface, then agent/freecell and agent/spider)
 
 ## Why
 

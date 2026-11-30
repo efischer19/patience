@@ -1,19 +1,13 @@
 /**
- * The board: renders a KlondikeState and turns pointer and keyboard input
+ * The board: renders a game's table and turns pointer and keyboard input
  * into moves. Every card is one absolutely-positioned element that is never
  * re-parented, so moving a card is just a change of position (animated by CSS).
  */
 import { type Card, RANK_LABELS, cardId, cardName } from "../core/cards.js";
-import {
-  type KlondikeState,
-  type Move,
-  type PileRef,
-  FOUNDATION_COUNT,
-  TABLEAU_COUNT,
-  bestDestination,
-  isRun,
-  pile,
-} from "../core/klondike.js";
+import { klondike } from "../core/klondike.js";
+import { type Move, type PileRef, type TableState, pile, refs, samePile } from "../core/table.js";
+import type { Variant } from "../core/variant.js";
+import { variantOf } from "../core/variants.js";
 import { type Geometry, type Placed, dropTarget, geometry, pileColumn, placeCards, slotPosition } from "./layout.js";
 
 export interface BoardCallbacks {
@@ -46,9 +40,6 @@ interface Drag {
 const DRAG_THRESHOLD = 6;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const samePile = (a: PileRef, b: PileRef) =>
-  a.kind === b.kind && (a.kind === "stock" || a.kind === "waste" || a.index === (b as { index: number }).index);
-
 const pileKey = (p: PileRef) => (p.kind === "stock" || p.kind === "waste" ? p.kind : `${p.kind}-${p.index}`);
 
 export function pileName(p: PileRef): string {
@@ -57,6 +48,8 @@ export function pileName(p: PileRef): string {
       return "stock";
     case "waste":
       return "waste";
+    case "cell":
+      return `free cell ${p.index + 1}`;
     case "foundation":
       return `foundation ${p.index + 1}`;
     case "tableau":
@@ -64,20 +57,13 @@ export function pileName(p: PileRef): string {
   }
 }
 
-/** Piles in reading order, for arrow-key navigation: top row, then the tableau. */
-const TOP_ROW: PileRef[] = [
-  { kind: "stock" },
-  { kind: "waste" },
-  ...Array.from({ length: FOUNDATION_COUNT }, (_, index): PileRef => ({ kind: "foundation", index })),
-];
-const TABLEAU: PileRef[] = Array.from({ length: TABLEAU_COUNT }, (_, index): PileRef => ({ kind: "tableau", index }));
-
 export class Board {
   readonly #root: HTMLElement;
   readonly #cb: BoardCallbacks;
   readonly #cards = new Map<string, HTMLButtonElement>();
   readonly #slots = new Map<string, HTMLButtonElement>();
-  #state: KlondikeState | null = null;
+  #state: TableState | null = null;
+  #variant: Variant = klondike;
   #geo: Geometry;
   #placed = new Map<string, Placed>();
   #cursor: Cursor = { pile: { kind: "stock" }, index: 0 };
@@ -88,8 +74,8 @@ export class Board {
   constructor(root: HTMLElement, callbacks: BoardCallbacks) {
     this.#root = root;
     this.#cb = callbacks;
-    this.#geo = geometry(root.clientWidth, root.clientHeight, this.#leftHanded);
-    for (const p of [...TOP_ROW, ...TABLEAU]) this.#slots.set(pileKey(p), this.#makeSlot(p));
+    this.#geo = geometry(root.clientWidth, root.clientHeight, this.#variant, this.#leftHanded);
+    this.#makeSlots();
     new ResizeObserver(() => this.#relayout()).observe(root);
     root.addEventListener("pointerdown", (e) => this.#onPointerDown(e));
     root.addEventListener("pointermove", (e) => this.#onPointerMove(e));
@@ -100,8 +86,9 @@ export class Board {
     root.addEventListener("click", (e) => this.#onClick(e));
   }
 
-  render(state: KlondikeState): void {
+  render(state: TableState): void {
     const hadFocus = this.#root.contains(document.activeElement);
+    if (state.variant !== this.#variant.id) this.#setVariant(variantOf(state));
     this.#state = state;
     this.#held = null;
     // The cursor stays on its pile (now showing that pile's new top card).
@@ -123,8 +110,36 @@ export class Board {
   }
 
   #relayout(): void {
-    this.#geo = geometry(this.#root.clientWidth, this.#root.clientHeight, this.#leftHanded);
+    this.#geo = geometry(this.#root.clientWidth, this.#root.clientHeight, this.#variant, this.#leftHanded);
     this.#draw();
+  }
+
+  /** A different game: new piles, new cards, new grid. */
+  #setVariant(variant: Variant): void {
+    this.#variant = variant;
+    for (const el of [...this.#cards.values(), ...this.#slots.values()]) el.remove();
+    this.#cards.clear();
+    this.#slots.clear();
+    this.#placed.clear();
+    this.#makeSlots();
+    this.#cursor = { pile: this.#topPiles()[0] ?? { kind: "tableau", index: 0 }, index: 0 };
+    this.#geo = geometry(this.#root.clientWidth, this.#root.clientHeight, variant, this.#leftHanded);
+  }
+
+  #topPiles(): PileRef[] {
+    return this.#variant.topRow.map((s) => s.pile);
+  }
+
+  #tableauPiles(): PileRef[] {
+    return refs("tableau", this.#variant.columns);
+  }
+
+  #allPiles(): PileRef[] {
+    return [...this.#topPiles(), ...this.#tableauPiles()];
+  }
+
+  #makeSlots(): void {
+    for (const p of this.#allPiles()) this.#slots.set(pileKey(p), this.#makeSlot(p));
   }
 
   #makeSlot(p: PileRef): HTMLButtonElement {
@@ -166,12 +181,12 @@ export class Board {
     this.#root.style.setProperty("--card-h", `${geo.cardH}px`);
 
     for (const [key, slot] of this.#slots) {
-      const p = [...TOP_ROW, ...TABLEAU].find((q) => pileKey(q) === key);
+      const p = this.#allPiles().find((q) => pileKey(q) === key);
       if (!p) continue;
       const { x, y } = slotPosition(geo, p);
       slot.style.translate = `${x}px ${y}px`;
       const cards = pile(state, p);
-      slot.setAttribute("aria-label", slotLabel(p, cards.length, state));
+      slot.setAttribute("aria-label", slotLabel(p, cards.length, state, this.#variant));
       slot.classList.toggle("empty", cards.length === 0);
       // The stock slot sits above its face-down cards so a tap always draws.
       slot.hidden = p.kind !== "stock" && cards.length > 0;
@@ -214,7 +229,7 @@ export class Board {
       const el = this.#cards.get(cardId(card));
       if (el) return el;
     }
-    return this.#slots.get(pileKey(p)) ?? (stockSlot as HTMLButtonElement);
+    return this.#slots.get(pileKey(p)) ?? stockSlot ?? (this.#slots.values().next().value as HTMLButtonElement);
   }
 
   #focusCursor(): void {
@@ -246,7 +261,7 @@ export class Board {
     const placed = el.dataset["id"] ? this.#placed.get(el.dataset["id"]) : undefined;
     if (placed) this.#cursor = { pile: placed.pile, index: placed.index };
     const key = el.dataset["pile"];
-    const p = key ? [...TOP_ROW, ...TABLEAU].find((q) => pileKey(q) === key) : undefined;
+    const p = key ? this.#allPiles().find((q) => pileKey(q) === key) : undefined;
     if (p) this.#cursor = this.#clampCursor({ pile: p, index: 0 });
   }
 
@@ -257,8 +272,9 @@ export class Board {
     const inTop = p.kind !== "tableau";
     const geo = this.#geo;
     // Arrow keys follow what's on screen, which a left-handed layout mirrors.
-    const topRow = TOP_ROW.toSorted((a, b) => pileColumn(geo, a) - pileColumn(geo, b));
-    const row = inTop ? topRow : TABLEAU;
+    const topRow = this.#topPiles().toSorted((a, b) => pileColumn(geo, a) - pileColumn(geo, b));
+    const tableau = this.#tableauPiles();
+    const row = inTop ? topRow : tableau;
     const at = row.findIndex((q) => samePile(q, p));
     const column = pileColumn(geo, p);
     const nearestTop = () =>
@@ -283,7 +299,7 @@ export class Board {
       case "ArrowDown": {
         const cards = pile(state, p);
         if (p.kind === "tableau" && !this.#held && index < cards.length - 1) this.#moveCursor(p, index + 1);
-        else if (inTop) this.#moveCursor(TABLEAU[column] as PileRef);
+        else if (inTop) this.#moveCursor(tableau[column] as PileRef);
         break;
       }
       case "Escape":
@@ -343,7 +359,7 @@ export class Board {
     const held = this.#held;
     this.#held = null;
     const move: Move | null = samePile(held.from, p)
-      ? bestDestination(state, held.from, held.count)
+      ? this.#variant.bestDestination(state, held.from, held.count)
       : { type: "move", from: held.from, to: p, count: held.count };
     const error = move ? this.#cb.play(move) : "No move for that card.";
     if (error) {
@@ -361,12 +377,7 @@ export class Board {
 
   /** How many cards would move if the card at `index` of `p` were picked up (0 = none). */
   #movableCount(p: PileRef, index: number): number {
-    const state = this.#state;
-    if (!state || p.kind === "stock") return 0;
-    const cards = pile(state, p);
-    if (index < 0 || index >= cards.length) return 0;
-    if (p.kind !== "tableau") return index === cards.length - 1 ? 1 : 0;
-    return isRun(cards.slice(index)) ? cards.length - index : 0;
+    return this.#state ? this.#variant.movableCount(this.#state, p, index) : 0;
   }
 
   // ---- pointer ----
@@ -414,7 +425,7 @@ export class Board {
     if (!state) return;
     if (!drag.moved) {
       // A tap: move it wherever it best goes.
-      const move = bestDestination(state, drag.from, drag.count);
+      const move = this.#variant.bestDestination(state, drag.from, drag.count);
       const error = move ? this.#cb.play(move) : "No move for that card.";
       if (error) this.#reject(drag.elements, error);
       return;
@@ -460,7 +471,11 @@ function suitIcon(suit: string, className: string): SVGSVGElement {
   return svg;
 }
 
-function slotLabel(p: PileRef, count: number, state: KlondikeState): string {
+function slotLabel(p: PileRef, count: number, state: TableState, variant: Variant): string {
+  if (p.kind === "stock" && variant.id === "spider") {
+    const rows = Math.ceil(count / variant.columns);
+    return count ? `Stock, ${rows} ${rows === 1 ? "deal" : "deals"} left. Deal a row.` : "Stock empty.";
+  }
   if (p.kind === "stock") {
     if (count) return `Stock, ${count} cards. Draw ${state.drawCount === 3 ? "three" : "one"}.`;
     return state.waste.length ? "Stock empty. Turn the waste over." : "Stock empty.";

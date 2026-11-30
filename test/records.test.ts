@@ -12,6 +12,7 @@ import {
   recordWin,
 } from "../src/core/records.js";
 import { geometry, dropTarget, columnX, slotPosition } from "../src/ui/layout.js";
+import { klondike } from "../src/core/klondike.js";
 
 test("stats count plays, wins, streaks and bests per draw mode", () => {
   let s = EMPTY_STATS;
@@ -37,7 +38,7 @@ test("the record guards reject bad or tampered data", () => {
   assert.ok(isSettings(DEFAULT_SETTINGS));
   assert.equal(isSettings({ ...DEFAULT_SETTINGS, drawCount: 2 }), false);
   assert.equal(isSettings({ ...DEFAULT_SETTINGS, theme: "neon" }), false);
-  const saved = { version: 1, game: newGame(9), elapsedMs: 1000, counted: true, won: false };
+  const saved = { version: 1, game: newGame("klondike", 9), elapsedMs: 1000, counted: true, won: false };
   assert.ok(isSavedGame(JSON.parse(JSON.stringify(saved))));
   assert.equal(isSavedGame({ ...saved, elapsedMs: -1 }), false);
   assert.equal(isSavedGame({ ...saved, game: { state: saved.game.state } }), false);
@@ -45,7 +46,7 @@ test("the record guards reject bad or tampered data", () => {
 });
 
 test("left-handed layout mirrors the top row and its drop targets", () => {
-  const g = geometry(1000, 800, true);
+  const g = geometry(1000, 800, klondike, true);
   assert.equal(slotPosition(g, { kind: "stock" }).x, columnX(g, 6));
   assert.equal(slotPosition(g, { kind: "foundation", index: 0 }).x, columnX(g, 0));
   const mid = (col: number) => columnX(g, col) + g.cardW / 2;

@@ -1,19 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SUITS, newDeck } from "../src/core/cards.js";
+import type { Move, PileRef, TableState as KlondikeState } from "../src/core/table.js";
+import { legalMoves as legalMovesOf } from "../src/core/variant.js";
 import {
-  type KlondikeState,
-  type Move,
-  type PileRef,
   applyMove,
   autoCompleteMoves,
   bestDestination,
   canAutoComplete,
   deal,
   isWon,
-  legalMoves,
+  klondike,
 } from "../src/core/klondike.js";
-import { isGame, isKlondikeState } from "../src/core/guard.js";
+import { isGame, isTableState as isKlondikeState } from "../src/core/guard.js";
+
+const legalMoves = (s: KlondikeState) => legalMovesOf(klondike, s);
 import { canUndo, newGame, play, undo } from "../src/core/history.js";
 import { mulberry32 } from "../src/core/rng.js";
 import { cs } from "./helpers.js";
@@ -25,6 +26,8 @@ function state(p: { stock?: string; waste?: string; foundations?: string[]; tabl
     variant: "klondike",
     seed: 0,
     drawCount: p.drawCount ?? 1,
+    suits: 4,
+    cells: [],
     stock: cs(p.stock ?? ""),
     waste: cs(p.waste ?? ""),
     foundations: Array.from({ length: 4 }, (_, i) => cs(p.foundations?.[i] ?? "")),
@@ -184,7 +187,7 @@ test("random play from many deals keeps all 52 cards and stays valid", () => {
 });
 
 test("undo goes back one state and counts as a move", () => {
-  let g = newGame(3);
+  let g = newGame("klondike", 3);
   assert.equal(canUndo(g), false);
   const r = play(g, { type: "draw" });
   assert.ok(r.ok);
@@ -196,7 +199,7 @@ test("undo goes back one state and counts as a move", () => {
 });
 
 test("the storage guard accepts real games and rejects tampered ones", () => {
-  const g = newGame(11);
+  const g = newGame("klondike", 11);
   assert.ok(isGame(JSON.parse(JSON.stringify(g))));
   assert.equal(isGame(null), false);
   assert.equal(isGame({ state: g.state }), false);
@@ -228,7 +231,7 @@ test("scoring: recycling the waste costs more in draw one, and never goes below 
 });
 
 test("undo restores the score", () => {
-  const r = play(newGame(42), { type: "draw" });
+  const r = play(newGame("klondike", 42), { type: "draw" });
   assert.ok(r.ok);
   assert.equal(undo(r.game).state.score, 0);
 });
