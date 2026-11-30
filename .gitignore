@@ -8,3 +8,4 @@ playwright-report/
 .env.*
 .vscode/
 .idea/
+dist-test/

@@ -7,7 +7,7 @@ The maintainer wants few or no dependencies, and prefers [Modern Web Guidance](h
 
 ## Decision
 - Strict TypeScript, compiled by `tsc` straight to ES modules that the browser loads as-is. No bundler, no UI framework.
-- **No runtime dependencies.** Dev dependencies: `typescript` (and `@playwright/test` when E2E lands).
+- **No runtime dependencies.** Dev dependencies: `typescript`, `@types/node` for the tests (and `@playwright/test` when E2E lands).
 - Unit tests with `node:test` against the compiled output, instead of Vitest.
 - Data from storage is checked by small hand-written type guards in `src/core/`, instead of Zod. The guard and the type sit side by side in one file so they're reviewed together.
 - Look up UI patterns in Modern Web Guidance before writing them. Browser support: Baseline widely available freely; newly available only feature-detected with a fallback of 20 lines or fewer, no polyfills.
