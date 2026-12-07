@@ -211,10 +211,10 @@ function startGame(ref: DealRef, message: string): void {
     saveStats(stats);
   }
   saved = fresh(ref);
-  showDealInUrl();
   persist();
   // A waiting update loads now, between games: the page reloads into this deal.
   if (updates.waiting()) return updates.apply();
+  showDealInUrl();
   update();
   announce(message);
 }
