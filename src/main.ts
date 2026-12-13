@@ -3,12 +3,14 @@ import { cardName } from "./core/cards.js";
 import { type Game, canUndo, newGame, play, undo } from "./core/history.js";
 import { type DealRef, dealOf, dealQuery, matchesLink, parseDealNumber, parseDealQuery } from "./core/deal-link.js";
 import { type Move, pile } from "./core/table.js";
+import { describeStuckMessage, isStuck } from "./core/stuck.js";
 import { variantOf } from "./core/variants.js";
 import { MODE_NAMES, type SavedGame, type Settings, modeOf, recordAbandoned, recordPlayed, recordWin } from "./core/records.js";
 import { randomSeed } from "./core/rng.js";
 import { Board, pileName } from "./ui/board.js";
 import { applyTheme, bindSettings, fillSettings, formatDuration, renderStats, toggledTheme } from "./ui/panels.js";
 import { KEYS, loadGame, loadSettings, loadStats, saveGame, saveSettings, saveStats } from "./ui/storage.js";
+import { setUpStuckNotice } from "./ui/stuck.js";
 import { setUpUpdates } from "./ui/updates.js";
 
 const $ = <T extends HTMLElement>(selector: string): T => {
@@ -149,8 +151,9 @@ const board = new Board(boardEl, {
     const error = commit(move);
     if (error) return error;
     update();
-    announce(describe(move, before, saved.game));
-    afterMove();
+    const stuckNow = afterMove();
+    const moveText = describe(move, before, saved.game);
+    announce(stuckNow ? `${moveText} ${describeStuckMessage(canUndo(saved.game))}` : moveText);
     return null;
   },
   announce,
@@ -171,9 +174,23 @@ function update(): void {
   showTime();
 }
 
-function afterMove(): void {
+function syncStuckNotice(): boolean {
+  if (finishing || saved.won) {
+    stuckNotice.hide();
+    return false;
+  }
+  const stuck = isStuck(saved.game.state);
+  return stuckNotice.sync({
+    stuck,
+    canUndo: canUndo(saved.game),
+    canRestart: saved.game.state.moves > 0,
+  });
+}
+
+function afterMove(): boolean {
   const { state } = saved.game;
   if (variantOf(state).isWon(state)) {
+    stuckNotice.reset();
     if (!saved.won) {
       syncClock();
       saved = { ...saved, won: true };
@@ -184,9 +201,13 @@ function afterMove(): void {
     const score = settings.showScore ? `, scoring ${state.score}` : "";
     winText.textContent = `${MODE_NAMES[modeOf(state)]} deal #${state.seed}, in ${state.moves} moves and ${formatDuration(saved.elapsedMs)}${score}.`;
     winDialog.showModal();
+    return false;
   } else if (variantOf(state).canAutoComplete(state)) {
+    stuckNotice.hide();
     void finish();
+    return false;
   }
+  return syncStuckNotice();
 }
 
 /** Play the rest of a won game to the foundations, one card at a time. */
@@ -205,6 +226,7 @@ async function finish(): Promise<void> {
 
 /** Start a deal, giving up the current one (which ends a win streak if it was in play). */
 function startGame(ref: DealRef, message: string): void {
+  stuckNotice.reset();
   syncClock();
   if (saved.counted && !saved.won) {
     stats = recordAbandoned(stats, modeOf(saved.game.state));
@@ -216,7 +238,8 @@ function startGame(ref: DealRef, message: string): void {
   // A waiting update loads now, between games: the page reloads into this deal.
   if (updates.waiting()) return updates.apply();
   update();
-  announce(message);
+  const stuckNow = syncStuckNotice();
+  announce(stuckNow ? `${message} ${describeStuckMessage(canUndo(saved.game))}` : message);
 }
 
 const describeDeal = (ref: DealRef) => `${MODE_NAMES[modeOf({ variant: ref.game, drawCount: ref.drawCount, suits: ref.suits })]}, number ${ref.seed}`;
@@ -276,6 +299,7 @@ function doUndo(): void {
   if (finishing || !canUndo(saved.game)) return;
   saved = { ...saved, game: undo(saved.game) };
   update();
+  syncStuckNotice();
   announce("Undone.");
 }
 
@@ -386,11 +410,29 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("visibilitychange", persist);
 addEventListener("pagehide", persist);
 
+const stuckNotice = setUpStuckNotice({
+  onUndo: doUndo,
+  onRestart: restart,
+  onNewDeal: startNew,
+});
 const updates = setUpUpdates({ onNewDeal: requestNew, announce });
+
+// Re-sync stuck notice after any modal dialog closes (in case stuck triggered while a dialog was open).
+for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog")) {
+  dialog.addEventListener("close", () => {
+    if (!document.querySelector("dialog[open]")) syncStuckNotice();
+  });
+}
 
 applyTheme(settings.theme);
 board.setLeftHanded(settings.leftHanded);
 showExtras();
 showDealInUrl();
 update();
-if (saved.game.state.moves > 0) announce(`Resumed deal ${saved.game.state.seed}.`);
+const stuckOnLoad = syncStuckNotice();
+if (saved.game.state.moves > 0) {
+  const resumed = `Resumed deal ${saved.game.state.seed}.`;
+  announce(stuckOnLoad ? `${resumed} ${describeStuckMessage(canUndo(saved.game))}` : resumed);
+} else if (stuckOnLoad) {
+  announce(describeStuckMessage(canUndo(saved.game)));
+}

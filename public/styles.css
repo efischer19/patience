@@ -288,7 +288,8 @@ kbd {
   border-radius: 999px;
   background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1));
 }
-.toast #update-now { background: var(--accent); color: light-dark(#fff, #10231a); }
+.toast #update-now,
+.toast button.primary { background: var(--accent); color: light-dark(#fff, #10231a); }
 .toast :where(button):focus-visible { outline-color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   .toast {
