@@ -325,9 +325,10 @@ kbd {
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .when-light { display: none; }
 
 /* ---- menu (popover; MWG: a menu of actions is not a dialog) ---- */
+#menu-button { anchor-name: --menu-btn; }
 .menu {
   position: fixed;
-  inset: calc(3.5rem + env(safe-area-inset-top)) calc(0.75rem + env(safe-area-inset-right)) auto auto;
+  inset: var(--menu-top, calc(3.5rem + env(safe-area-inset-top))) calc(0.75rem + env(safe-area-inset-right)) auto auto;
   margin: 0;
   padding: 0.35rem;
   list-style: none;
@@ -337,6 +338,13 @@ kbd {
   color: var(--dialog-ink);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
   transform-origin: top right;
+}
+@supports (anchor-name: --menu-btn) {
+  .menu {
+    position-anchor: --menu-btn;
+    top: calc(anchor(bottom) + 0.35rem);
+    right: anchor(right);
+  }
 }
 .menu button {
   display: block;

@@ -131,3 +131,18 @@ test("appears live when a move causes a deadlock and hides when undone via the n
   await page.locator("#stuck-undo").click();
   await expect(stuckToast).toBeHidden();
 });
+
+test("menu popover does not cover the menu button on compact 320px viewports when header wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("./?game=klondike&deal=58&draw=3");
+  await expect(page.locator("#stuck-toast")).toBeVisible();
+
+  const menuBtn = page.locator("#menu-button");
+  const menu = page.locator("#menu");
+  await menuBtn.click();
+  await expect(menu).toBeVisible();
+
+  // Clicking the menu button again must not be intercepted by the open menu popover.
+  await menuBtn.click();
+  await expect(menu).toBeHidden();
+});

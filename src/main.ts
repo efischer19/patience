@@ -306,6 +306,14 @@ function doUndo(): void {
 // ---- toolbar, menu and dialogs ----
 
 const menu = $<HTMLElement>("#menu");
+const menuButton = $<HTMLButtonElement>("#menu-button");
+const positionMenu = () => {
+  const bottom = menuButton.getBoundingClientRect().bottom;
+  menu.style.setProperty("--menu-top", `${Math.ceil(bottom + 6)}px`);
+};
+menu.addEventListener("beforetoggle", (e) => {
+  if ((e as ToggleEvent).newState === "open") positionMenu();
+});
 const closeMenu = () => {
   if (Object.hasOwn(HTMLElement.prototype, "popover")) menu.hidePopover();
   else menu.hidden = true;
@@ -351,7 +359,10 @@ $<HTMLButtonElement>("#menu-settings").addEventListener("click", openFromMenu(se
 if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   // Popover is Baseline newly available: without it, toggle the menu by hand.
   menu.hidden = true;
-  $<HTMLButtonElement>("#menu-button").addEventListener("click", () => (menu.hidden = !menu.hidden));
+  menuButton.addEventListener("click", () => {
+    positionMenu();
+    menu.hidden = !menu.hidden;
+  });
 }
 
 confirmNew.addEventListener("close", () => {
