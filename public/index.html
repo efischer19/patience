@@ -150,10 +150,19 @@
   </dialog>
 
   <div class="toasts" role="region" aria-label="Notifications">
+    <div id="stuck-toast" class="toast" popover="manual" role="status" aria-labelledby="stuck-title">
+      <p id="stuck-title"><strong>No useful moves left.</strong> This deal is stuck from here.</p>
+      <div class="toast-actions">
+        <button type="button" id="stuck-undo">Undo</button>
+        <button type="button" id="stuck-restart">Restart</button>
+        <button type="button" id="stuck-new" class="primary">New deal</button>
+        <button type="button" id="stuck-close">Dismiss</button>
+      </div>
+    </div>
     <div id="update-toast" class="toast" popover="manual">
       <p>A new version of Patience is ready. It loads when you start your next deal.</p>
       <div class="toast-actions">
-        <button type="button" id="update-now">New deal now</button>
+        <button type="button" id="update-now" class="primary">New deal now</button>
         <button type="button" popovertarget="update-toast" popovertargetaction="hide">Close</button>
       </div>
     </div>
